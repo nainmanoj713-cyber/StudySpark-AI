@@ -82,7 +82,14 @@ function weak(s) {
   const status = new Map();
   db.runs
     .filter((r) => r.id === s.id)
-    .forEach((r) => r.topics.forEach(([t, miss]) => status.set(t, miss)));
+    .forEach((r) =>
+      r.topics.forEach(([t]) =>
+        status.set(
+          t,
+          r.topics.some(([name, miss]) => name === t && miss),
+        ),
+      ),
+    );
   return [...status].filter((x) => x[1]).map((x) => x[0]);
 }
 const select = (id, options, value) =>
@@ -105,6 +112,8 @@ const select = (id, options, value) =>
     .join("") +
   "</select>";
 function notesList(all = false) {
+  if (!db.sets.length)
+    return "<section>Paste your first note or import a PDF to start studying.</section>";
   return (
     '<section class="list">' +
     db.sets
@@ -138,12 +147,13 @@ function dashboard() {
   return (
     '<div class="hero"><div><b>' +
     icon("sparkles") +
-    ' Your AI study companion</b><h1>Ready to study?</h1><p>Turn your notes into summaries, quizzes, and smarter revision.</p><div class="flex">' +
+    (ai ? " Your AI study companion" : " Your study companion") +
+    '</b><h1>Ready to study?</h1><p>Turn your notes into summaries, quizzes, and smarter revision.</p><div class="flex">' +
     btn("add", "Add notes", "plus", "primary") +
     btn("pdf", "Upload PDF", "upload", "secondary") +
     '</div></div><img alt="" src="/static/books.svg"></div>' +
     '<h2>Quick actions</h2><div class="grid">' +
-    ["Summarize notes", "Generate quiz", "Ask AI"]
+    ["Summarize notes", "Generate quiz", ai ? "Ask AI" : "Search notes"]
       .map((t, i) =>
         btn(
           "p" + (2 + i),
@@ -157,9 +167,9 @@ function dashboard() {
             t +
             "</strong><small>" +
             [
-              "Get key points and definitions",
+              ai ? "Get key points and definitions" : "Review key passages",
               "Test yourself with custom quizzes",
-              "Chat with your study material",
+              ai ? "Chat with your study material" : "Find answers by keyword",
             ][i] +
             "</small>",
           "",
@@ -196,31 +206,98 @@ function dashboard() {
     "</section></div></div>"
   );
 }
+function evidence(source) {
+  return source
+    ? "<details><summary>View source passage</summary><blockquote>" +
+        esc(source) +
+        "</blockquote></details>"
+    : "";
+}
+function heading(title, text) {
+  return (
+    '<div class="heading"><span class="tile t' +
+    (page % 3) +
+    '">' +
+    icon(icons[page]) +
+    "</span><div><h2>" +
+    title +
+    "</h2><small>" +
+    text +
+    "</small></div></div>"
+  );
+}
+function review(s) {
+  const misses = weak(s);
+  return (
+    "<section><h3>" +
+    esc(s.title) +
+    "</h3><p>Recall each concept, then reveal the original passage to check yourself.</p>" +
+    misses
+      .map((t) => {
+        const run = db.runs
+          .slice()
+          .reverse()
+          .find((r) => r.id === s.id && r.topics.some(([x]) => x === t));
+        const quote =
+          run.sources?.[run.topics.findIndex(([x, m]) => x === t && m)];
+        return (
+          "<details><summary>" +
+          esc(t) +
+          "</summary><blockquote>" +
+          esc(quote || s.notes) +
+          "</blockquote></details>"
+        );
+      })
+      .join("") +
+    '<div class="flex">' +
+    btn("open" + s.id, "Read notes", "book-open") +
+    btn("practice" + s.id, "Practice weak topics", "target", "primary") +
+    "</div></section>"
+  );
+}
 function tool() {
   if (!set) return "";
   const intro =
-    '<div class="flex">' +
+    '<section class="source"><b>' +
+    icon("book-open") +
+    ' Study material</b><div class="flex">' +
     select(
       "material",
       db.sets.map((s) => [s.id, s.title]),
       set.id,
     ) +
     btn("add", "Add notes", "plus", "primary") +
-    "</div><p>" +
+    "</div><details><summary>Preview notes</summary><blockquote>" +
+    esc(set.notes) +
+    "</blockquote></details><small>" +
     (ai
       ? "Selected notes and questions are sent to Gemini. Check answers against the source."
       : "Demo mode · Uses excerpts, missing words and keyword search in the original language.") +
-    "</p>";
+    "</small></section>";
   if (page === 2) {
     const a = set.summary;
     return (
       intro +
-      btn("summary", "Generate summary", "sparkles", "primary") +
+      '<section><div class="flex">' +
+      heading(
+        "Study guide",
+        ai
+          ? "Overview, definitions and takeaways"
+          : "Extract key sentences for a quick review.",
+      ) +
+      btn(
+        "summary",
+        a ? "Regenerate" : "Generate summary",
+        "sparkles",
+        "primary",
+      ) +
+      "</div></section>" +
       (a
         ? "<section><b>" +
           esc(a.mode) +
           "</b><h2>Overview</h2>" +
           esc(a.summary) +
+          evidence(a.source) +
           ["concepts", "revision"]
             .map(
               (k, i) =>
@@ -231,6 +308,7 @@ function tool() {
                 "</ul>",
             )
             .join("") +
+          btn("p3", "Quiz me on this", "brain", "primary") +
           "</section>"
         : "")
     );
@@ -239,8 +317,22 @@ function tool() {
     return (
       intro +
       "<section>" +
+      heading(
+        ai ? "Ask about your notes" : "Find a passage",
+        ai
+          ? "Ask a follow-up or check a source quotation."
+          : "Type a keyword from your notes. Demo mode returns matching sentences.",
+      ) +
       chat
-        .map(([q, a]) => "<p><strong>" + esc(q) + "</strong></p>" + esc(a))
+        .map(
+          ([q, a, source]) =>
+            '<div class="bubble">' +
+            esc(q) +
+            '</div><div class="response">' +
+            esc(a) +
+            evidence(source) +
+            "</div>",
+        )
         .join("") +
       '<form class="flex"><input required maxlength="800" aria-label="Question" placeholder="Ask about your notes…" id="question">' +
       btn("ask", "Ask", "send", "primary") +
@@ -249,7 +341,14 @@ function tool() {
   if (!quiz)
     return (
       intro +
-      "<section><h3>Quiz settings</h3><label>Difficulty" +
+      "<section>" +
+      heading(
+        "Build your quiz",
+        ai
+          ? "Four choices per question, with evidence after scoring."
+          : "One blank per sentence. Difficulty changes how similar the choices are in length.",
+      ) +
+      '<div class="pair"><label>Difficulty' +
       select(
         "difficulty",
         ["Easy", "Medium", "Hard"].map((x) => [x, x]),
@@ -261,22 +360,35 @@ function tool() {
         Array.from({ length: 10 }, (_, i) => [i + 1, i + 1]),
         5,
       ) +
-      "</label>" +
+      "</label></div>" +
       btn("quiz", "Start quiz", "play", "primary") +
       "</section>"
     );
   let q = quiz[answers.length];
   if (q)
     return (
-      "<section><b>Question " +
+      '<section class="exam"><div class="flex"><b>' +
+      esc(set.title) +
+      "</b><small>Question " +
       (answers.length + 1) +
       " of " +
       quiz.length +
-      "</b><h2>" +
+      '</small></div><progress aria-label="Question" value="' +
+      (answers.length + 1) +
+      '" max="' +
+      quiz.length +
+      '"></progress><h2>' +
       esc(q.question) +
       "</h2>" +
       q.options
-        .map((x, i) => btn("answer" + i, esc(x), "circle", "option"))
+        .map((x, i) =>
+          btn(
+            "answer" + i,
+            '<span class="key">' + "ABCD"[i] + "</span>" + esc(x),
+            "",
+            "option",
+          ),
+        )
         .join("") +
       "</section>"
     );
@@ -294,7 +406,9 @@ function tool() {
     quiz
       .map(
         (q, i) =>
-          "<hr><strong>" +
+          '<hr><strong class="' +
+          (q.correct === answers[i] ? "pass" : "miss") +
+          '">' +
           (q.correct === answers[i] ? "✓ Correct" : "✗ Review") +
           " · " +
           esc(q.topic) +
@@ -306,7 +420,8 @@ function tool() {
           esc(q.options[q.correct]) +
           "<p>" +
           esc(q.explanation) +
-          "</p>",
+          "</p>" +
+          (q.source !== q.explanation ? evidence(q.source) : ""),
       )
       .join("") +
     "</section>"
@@ -316,7 +431,9 @@ function content() {
   if (!page) return dashboard();
   if (page === 7)
     return (
-      "<section><label>Study language (Gemini output and demo prompts)" +
+      "<section>" +
+      heading("Study preferences", "Navigation stays in English.") +
+      "<label>Study language (Gemini output and demo prompts)" +
       select(
         "language",
         [
@@ -327,20 +444,42 @@ function content() {
       ) +
       "</label>" +
       btn("theme", "Switch theme", "sun") +
-      "<p>Notes, summaries and progress stay in this browser. PDFs are processed on the server. In AI mode study requests go to Google. Avoid sensitive material.</p>" +
+      "</section><section>" +
+      heading("Privacy and storage", "Saved on this device") +
+      "<p>Notes, summaries and progress are saved in this browser. Flask processes study text and PDFs. In AI mode study requests also go to Google. Avoid sensitive material.</p>" +
       btn("clear", "Clear local data", "trash-2") +
       "</section>"
     );
   if (page === 1)
-    return btn("add", "Add notes", "plus", "primary") + notesList(true);
+    return (
+      '<div class="flex">' +
+      heading(
+        "Study library",
+        "Open a note to edit it or generate a summary.",
+      ) +
+      btn("add", "Add notes", "plus", "primary") +
+      "</div>" +
+      notesList(true)
+    );
   if (!db.sets.length) return btn("add", "Add notes", "plus", "primary");
   if (page === 5)
     return (
-      "<section><h2>" +
-      average(db.runs) +
-      " average · " +
-      db.runs.length +
-      " quizzes</h2>" +
+      "<section>" +
+      heading(
+        "Quiz history",
+        db.runs.length
+          ? "Recent attempts first · Each quiz counts equally"
+          : "Complete a quiz to see your scores and track what needs practice.",
+      ) +
+      (db.runs.length
+        ? '<div class="metrics"><span>Average<strong>' +
+          average(db.runs) +
+          "</strong></span><span>Latest<strong>" +
+          db.runs.at(-1).score +
+          "%</strong></span><span>Attempts<strong>" +
+          db.runs.length +
+          "</strong></span></div>"
+        : "") +
       db.runs
         .slice()
         .reverse()
@@ -352,41 +491,39 @@ function content() {
             esc(r.date) +
             " · " +
             r.score +
-            '%</p><progress value="' +
+            "% · " +
+            r.topics.length +
+            ' Q</p><progress aria-label="Quiz score" value="' +
             r.score +
             '" max="100"></progress>',
         )
         .join("") +
+      '<div class="flex">' +
       btn("p3", "Take a quiz", "brain", "primary") +
+      btn("p6", "Review missed topics", "target") +
+      "</div>" +
       "</section>"
     );
   if (page === 6)
     return db.sets.some((s) => weak(s).length)
       ? db.sets
           .filter((s) => weak(s).length)
-          .map(
-            (s) =>
-              "<section><h3>" +
-              esc(s.title) +
-              "</h3>Review these missed topics before trying again.<p>" +
-              esc(weak(s).join(" · ")) +
-              "</p>" +
-              btn("open" + s.id, "Read notes", "book-open") +
-              btn(
-                "practice" + s.id,
-                "Practice weak topics",
-                "target",
-                "primary",
-              ) +
-              "</section>",
-          )
+          .map(review)
           .join("")
-      : "<section><p>No missed topics yet. Take a quiz to find areas for revision.</p>" +
+      : "<section>" +
+          heading(
+            "No missed topics",
+            db.runs.length
+              ? "Your review list is clear. Try a harder quiz next."
+              : "Take a quiz to build a personal review list.",
+          ) +
           btn("p3", "Generate quiz", "brain", "primary") +
           "</section>";
   return tool();
 }
 function render() {
+  pages[2] = ai ? "AI Summary" : "Summary";
+  pages[4] = ai ? "AI Assistant" : "Note Search";
   document.body.classList.toggle("dark", !!db.dark);
   $("aside").innerHTML =
     '<div class="logo"><span>' +
@@ -411,8 +548,14 @@ function render() {
     btn("theme", "", db.dark ? "sun" : "moon") +
     btn("p7", db.lang === "English" ? "EN" : "हि", "globe");
   $("[data-do=menu]").ariaLabel = "Menu";
+  $("[data-do=menu]").setAttribute(
+    "aria-expanded",
+    String(document.body.classList.contains("menu")),
+  );
   $("header [data-do=theme]").ariaLabel = "Theme";
   $("#view").innerHTML = content();
+  $("#view").classList.toggle("workspace", page !== 0);
+  $("aside .active").setAttribute("aria-current", "page");
   lucide.createIcons();
 }
 function editor(s) {
@@ -454,7 +597,9 @@ async function api(path, data) {
       body: file ? data : JSON.stringify(data),
       signal: AbortSignal.timeout(55000),
     });
-    let result = await r.json();
+    let result = await r.json().catch(() => {
+      throw Error("Server unavailable. Try again shortly.");
+    });
     if (!r.ok) throw Error(result.error);
     return result;
   } finally {
@@ -470,7 +615,9 @@ function reset() {
 async function act(id) {
   if (!id || document.body.classList.contains("busy")) return;
   if (id === "menu") {
-    document.body.classList.toggle("menu");
+    const opened = document.body.classList.toggle("menu");
+    $("[data-do=menu]").setAttribute("aria-expanded", String(opened));
+    if (opened) $("aside .active").focus();
     return;
   }
   document.body.classList.remove("menu");
@@ -555,23 +702,21 @@ async function act(id) {
     };
   if (id === "ask") {
     let q = $("#question").value.trim();
-    if (!q) return;
+    if (!q) return warn("Enter a question or keyword first.");
     const a = await study("chat", {
       history: [
-        ...chat
-          .slice(-8)
-          .map(([question, answer]) =>
-            ai
-              ? JSON.stringify({
-                  question,
-                  answer: answer.slice(0, 3000),
-                }).slice(0, 5000)
-              : question,
-          ),
+        ...chat.slice(-8).map(([question, answer]) =>
+          ai
+            ? JSON.stringify({
+                question,
+                answer: answer.slice(0, 3000),
+              }).slice(0, 5000)
+            : question,
+        ),
         q,
       ],
     });
-    chat.push([q, a.answer]);
+    chat.push([q, a.answer, a.source]);
   }
   if (id === "quiz" || id.startsWith("practice")) {
     const focus = id === "quiz" ? [] : weak(set).slice(0, 10);
@@ -586,6 +731,7 @@ async function act(id) {
     answers = [];
   }
   if (id.startsWith("answer")) {
+    if (!quiz || answers.length >= quiz.length) return;
     answers.push(+id.slice(6));
     if (answers.length === quiz.length) {
       const topics = quiz.map((q, i) => [q.topic, q.correct !== answers[i]]);
@@ -594,6 +740,7 @@ async function act(id) {
         title: set.title,
         date: new Date().toLocaleDateString(),
         topics,
+        sources: quiz.map((q) => q.source || q.explanation),
         score: Math.round(
           (100 * topics.filter((x) => !x[1]).length) / topics.length,
         ),
@@ -602,14 +749,30 @@ async function act(id) {
   }
   save();
   render();
+  if (id === "quiz" || id.startsWith("practice") || id.startsWith("answer")) {
+    window.scrollTo(0, 0);
+    const heading = $("#view h2");
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
   if (id === "ask") $("#question").focus();
 }
+function closeMenu() {
+  document.body.classList.remove("menu");
+  $("[data-do=menu]")?.setAttribute("aria-expanded", "false");
+}
+document.onkeydown = (e) => {
+  if (e.key === "Escape" && document.body.classList.contains("menu")) {
+    closeMenu();
+    $("[data-do=menu]").focus();
+  }
+};
 document.onclick = (e) => {
   let b = e.target.closest("button");
   if (b) {
     e.preventDefault();
     act(b.dataset.do).catch((e) => warn(e.message));
-  } else document.body.classList.remove("menu");
+  } else closeMenu();
 };
 dialog.oncancel = (e) => {
   if (document.body.classList.contains("busy")) e.preventDefault();
@@ -623,6 +786,7 @@ document.onchange = async (e) => {
   if (id === "file" && files[0]) {
     const f = files[0],
       fd = new FormData();
+    if (f.size > 5 * 1024 * 1024) return warn("Choose a PDF up to 5 MB.");
     fd.append("file", f);
     try {
       let r = await api("pdf", fd);

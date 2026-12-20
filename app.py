@@ -133,12 +133,16 @@ def demo(notes, action, hi, count, level, focus, history):
         }
     pool = sorted(set(words(notes)), key=len, reverse=True)
     random.shuffle(lines)
-    lines.sort(key=lambda x: not any(t in x for t in focus))
+    lines.sort(key=lambda x: not any(t in words(x) for t in focus))
     result = []
     for line in lines:
-        candidates = sorted(set(words(line)), key=len, reverse=True)
+        candidates = sorted(dict.fromkeys(words(line)), key=len, reverse=True)
+        if focus:
+            candidates = [t for t in candidates if t in focus]
         candidates.sort(key=lambda x: x not in focus)
         for term in candidates:
+            if any(item["topic"] == term for item in result):
+                continue
             others = [x for x in pool if x.lower() != term.lower() and x not in line]
             if len(others) < 3 or len(line) < 15:
                 continue
@@ -150,11 +154,18 @@ def demo(notes, action, hi, count, level, focus, history):
             result.append(
                 dict(
                     question=("रिक्त स्थान भरें। " if hi else "Fill in the blank. ")
-                    + line.replace(term, "_____"),
+                    + re.sub(
+                        r"(?<![A-Za-z\u0900-\u097F])"
+                        + re.escape(term)
+                        + r"(?![A-Za-z\u0900-\u097F])",
+                        "_____",
+                        line,
+                    ),
                     options=options,
                     correct=options.index(term),
                     topic=term,
                     explanation=line,
+                    source=line,
                 )
             )
             break
@@ -198,11 +209,37 @@ def valid(data, action, count):
     )
 
 
+def grounded(data, action, notes, focus):
+    """Verify literal evidence, not semantic entailment."""
+
+    def normalize(value):
+        return " ".join(value.split())
+
+    source = normalize(notes)
+
+    def matches(quote):
+        return (
+            isinstance(quote, str)
+            and 8 <= len(normalize(quote)) <= 1200
+            and normalize(quote) in source
+        )
+
+    if action == "chat":
+        return matches(data.get("source"))
+    if action == "summary":
+        return matches(data.get("source"))
+    questions = data["questions"]
+    return all(matches(q.get("source")) for q in questions) and (
+        not focus or sorted(q["topic"] for q in questions) == sorted(focus)
+    )
+
+
 def generate(instruction, payload):
     try:
         r = requests.post(
             f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
             headers={"x-goog-api-key": KEY},
+            allow_redirects=False,
             timeout=(5, 45),
             json={
                 "systemInstruction": {
@@ -241,7 +278,7 @@ def study(action):
     lang = d.get("lang", "English")
     count, level = d.get("count", 5), d.get("level", "Medium")
     history, focus = d.get("history", []), d.get("focus", [])
-    if not isinstance(notes, str) or not 30 <= len(notes.strip()) <= 30000:
+    if not isinstance(notes, str) or len(notes) > 30000 or len(notes.strip()) < 30:
         abort(400, "Use 30 to 30,000 characters of notes.")
     if (
         type(count) is not int
@@ -254,6 +291,7 @@ def study(action):
             or any(not isinstance(x, str) or len(x) > 5000 for x in a)
             for a in (history, focus)
         )
+        or (focus and (len(focus) != count or len(set(focus)) != len(focus)))
         or action == "chat"
         and (not history or not history[-1].strip())
     ):
@@ -262,18 +300,33 @@ def study(action):
         return demo(notes, action, lang == "Hindi", count, level, focus, history)
     prompt = {
         "summary": "Write {summary:string, concepts:string[] of terms with definitions, revision:string[] of key takeaways}.",
-        "chat": "Answer the last student question simply using prior questions for context. If unsupported say so. Format {answer:string}.",
+        "chat": "Answer the last student question simply using prior questions for context. If unsupported return {answer:null,source:null}. Otherwise return {answer:string,source:string}.",
         "quiz": f"Write {count} unique {level} MCQs prioritizing focus topics. "
         + "If focus is supplied reuse those exact topic names once each. Format {questions:[{question:string,options:four distinct strings,correct:zero-based integer,topic:short stable concept name,explanation:string citing notes}]}.",
     }
     data = generate(
-        f"Respond in {lang}. " + prompt[action],
+        f"Respond in {lang}. "
+        + prompt[action]
+        + " Include a source field in each question object or at the top level for chat and summary. It must be one exact, contiguous supporting quotation from notes, 8 to 1200 characters. Never translate the quotation. Use null only for unsupported chat.",
         dict(notes=notes, questions=history, focus=focus),
     )
-    if not valid(data, action, count):
+    if (
+        action == "chat"
+        and isinstance(data, dict)
+        and data.get("answer", "") is None
+        and data.get("source", "") is None
+    ):
+        return {
+            "answer": (
+                "नोट्स में उत्तर नहीं मिला।"
+                if lang == "Hindi"
+                else "I couldn't find an answer in these notes."
+            )
+        }
+    if not valid(data, action, count) or not grounded(data, action, notes, focus):
         abort(
             502,
-            "Unexpected Gemini response. Retry with more context or fewer questions.",
+            "Could not verify the response format or its quotes against your notes. Try more context or fewer questions.",
         )
     return data
 

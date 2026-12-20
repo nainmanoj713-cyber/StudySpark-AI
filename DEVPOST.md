@@ -1,9 +1,11 @@
 # StudySpark AI
 
-**Elevator pitch**  
+**Elevator pitch**
+
 Turn your notes into summaries, quizzes, and smarter revision with AI.
 
-**Project description**  
+**Project description**
+
 StudySpark AI helps students decide what to study next. It connects a source document to a quiz and uses missed concepts to build the next practice round.
 
 ## Inspiration
@@ -16,7 +18,9 @@ Paste notes or import a text PDF. Choose a study language, review important conc
 
 ## How I built it
 
-I used Flask and PyPDF for the server, with HTML, CSS and JavaScript in the browser. The server sends study requests to Gemini when a key is configured. It asks for JSON, checks the fields and rejects malformed results. The browser scores the quiz and tracks concepts for revision. A separate demo mode works without credentials using excerpts, word gaps and keyword matches.
+I used Flask and PyPDF for the server, with HTML, CSS and JavaScript in the browser. With a server key, StudySpark sends study requests to Gemini 3.1 Flash-Lite. The server checks the JSON structure, validates quiz choices and compares supporting quotes against the original text after normalizing whitespace. If a quote is missing or different, the server rejects the result. A matching quote helps students check the explanation themselves. It cannot prove that an answer is correct.
+
+The browser scores each attempt and keeps a list of missed concepts for each note. Students can reveal the passage behind a missed concept, retry that topic and see their progress. A separate demo mode works without credentials using excerpts, fill-in-the-blank questions and keyword matches.
 
 ## Challenges
 
@@ -42,16 +46,44 @@ Python, Flask, Google Gemini REST API, PyPDF, HTML, CSS, JavaScript, localStorag
 
 - [Source code](https://github.com/nainmanoj713-cyber/StudySpark-AI)
 - Public website pending hosting access. Add the tested HTTPS URL before submission.
-- [Dashboard](screenshots/dashboard.png) · [Quiz](screenshots/quiz.png) · [Results](screenshots/results.png) · [Mobile](screenshots/mobile.png)
+- [Dashboard](screenshots/dashboard.png) · [Study guide](screenshots/summary.png) · [Quiz](screenshots/quiz.png) · [Results](screenshots/results.png) · [Revision](screenshots/revision.png) · [Analytics](screenshots/analytics-dark.png) · [Hindi](screenshots/hindi.png) · [Note search](screenshots/assistant.png) · [Mobile](screenshots/mobile.png)
 - Solo entry. Use the participant's registered Devpost profile.
 
-## Demo script · about 75 seconds
+## Demo script · 85 seconds
 
-- 0–10 seconds. “After reading my notes I need to know what I can actually remember. StudySpark helps me choose my next revision topic.”
-- 10–25 seconds. Show the mode badge. “This walkthrough uses the local demo. With a server key, Gemini generates the study material. Here I can upload a PDF or open a sample.” Open Photosynthesis and click Summarize.
-- 25–45 seconds. “I can choose a difficulty and question count. Watch what happens when I miss one.” Take three questions, deliberately missing one. Show the correct answer and explanation.
-- 45–60 seconds. “Smart Revision brings back the missed topic.” Open targeted practice, answer correctly and show Analytics.
-- 60–75 seconds. “I can ask about chlorophyll or switch to Hindi prompts for the water cycle sample. My progress stays in this browser.” Show the assistant and Settings.
+**0–10 s · Dashboard**
+
+“It’s the night before an exam. I’ve reread this chapter three times, but which parts can I actually remember? StudySpark helps me choose what to study next.”
+
+**10–24 s · Import and summarize**
+
+Show the demo badge. Import a short text PDF with six distinct sentences about photosynthesis. Save and generate the study guide.
+
+“I can start with my own PDF. This demo pulls out sentences for a quick review. With a server key, Gemini can generate a study guide and questions in English or Hindi.”
+
+**24–40 s · Quiz**
+
+Select Quiz me on this, choose three questions and miss the first deliberately.
+
+“I’ll test myself on three questions. I’m going to miss this one so you can see how revision works. At the end I can compare my choices with the answers and read the explanation.”
+
+**40–57 s · Smart Revision**
+
+Open the missed topic, pause on the quote, then start practice.
+
+“StudySpark remembers where I struggled. Before I look, I try to recall the idea. Now I can reveal the exact passage from my notes. That gives me something concrete to check before I try again.”
+
+**57–70 s · Progress**
+
+Answer correctly, show the cleared review list, then Analytics.
+
+“I got it right this time. The topic leaves my review list, and both attempts stay in my quiz history. My progress is saved in this browser.”
+
+**70–85 s · Language and close**
+
+Select Hindi in Settings, open the water-cycle sample in Quiz Generator and start a quiz.
+
+“Here’s the same practice flow with Hindi prompts and Hindi notes. For my next study session, I can start with the ideas I missed and spend my time where it counts.”
 
 ## AI-assisted development disclosure
 

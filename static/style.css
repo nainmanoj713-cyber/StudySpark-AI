@@ -549,6 +549,242 @@ progress {
     padding: 16px;
   }
 }
+#view.workspace {
+  max-width: 890px;
+}
+.workspace section {
+  padding: clamp(18px, 3vw, 34px);
+}
+.workspace .list {
+  padding-block: 8px;
+}
+.heading,
+.source b,
+.metrics,
+.key {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.heading {
+  margin-bottom: 18px;
+}
+.flex .heading {
+  margin: 0;
+}
+.heading h2,
+.workspace h3 {
+  margin: 0 0 3px;
+  font-size: 20px;
+  letter-spacing: -0.6px;
+}
+.source b {
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.source small {
+  margin-top: 15px;
+}
+details {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 12px 0;
+  overflow: hidden;
+}
+summary {
+  padding: 12px 15px;
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--soft);
+}
+blockquote {
+  margin: 0;
+  padding: 16px 20px;
+  white-space: pre-wrap;
+  line-height: 1.9;
+  max-height: 340px;
+  overflow: auto;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.bubble,
+.response {
+  max-width: 88%;
+  padding: 14px 18px;
+  border-radius: 16px;
+  margin: 14px 0;
+  background: var(--bg);
+}
+.bubble {
+  background: var(--soft);
+  margin-left: auto;
+  width: fit-content;
+}
+.metrics {
+  background: var(--soft);
+  border-radius: 14px;
+  padding: 20px 0;
+  text-align: center;
+  gap: 0;
+}
+.metrics span {
+  flex: 1;
+  color: var(--gray);
+  font-size: 13px;
+}
+.metrics strong {
+  display: block;
+  font-size: 24px;
+  color: var(--accent);
+}
+.exam .option {
+  padding: 16px;
+  gap: 16px;
+}
+.option:hover,
+.option:focus-visible {
+  border-color: var(--accent);
+}
+.key {
+  background: var(--paper);
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: var(--accent);
+  border: 1px solid var(--line);
+}
+.exam h2 {
+  font-size: clamp(18px, 2vw, 25px);
+  line-height: 1.55;
+  margin: 24px 0;
+}
+.exam progress {
+  margin-top: 16px;
+}
+progress {
+  height: 10px;
+  display: block;
+  margin-bottom: 20px;
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+}
+progress::-webkit-progress-bar {
+  background: var(--soft);
+}
+progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #7948fa, #ac89ff);
+  border-radius: 8px;
+}
+.pass {
+  color: #00765a;
+}
+.miss,
+[data-do="remove"],
+[data-do="clear"] {
+  color: #b43245;
+}
+.dark .pass {
+  color: #74efbe;
+}
+.dark .miss,
+.dark [data-do="clear"],
+.dark [data-do="remove"] {
+  color: #ff9ea9;
+}
+.dark .hero {
+  background: linear-gradient(110deg, #291d54, #493486);
+  border-color: var(--line);
+  color: white;
+}
+.dark .hero b,
+.dark .hero p {
+  color: #e2daff;
+}
+.dark .hero img {
+  filter: brightness(0.92);
+}
+.dark .secondary {
+  color: #452297;
+  background: #eae2ff;
+}
+.dark .primary,
+.dark aside .active {
+  color: white;
+}
+.workspace hr {
+  margin: 24px 0;
+}
+input::file-selector-button {
+  color: var(--accent);
+  background: var(--soft);
+  border: 0;
+  border-radius: 7px;
+  font: inherit;
+  font-weight: 700;
+  padding: 8px 12px;
+  margin-right: 12px;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.workspace button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.workspace form {
+  margin-top: 20px;
+}
+.workspace li {
+  margin-bottom: 10px;
+}
+@media (max-width: 560px) {
+  .pair {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .workspace .flex > select,
+  .workspace form input {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+  .workspace .primary {
+    justify-content: center;
+    width: 100%;
+  }
+  .heading {
+    align-items: flex-start;
+  }
+  .heading .tile {
+    height: 36px;
+    width: 36px;
+  }
+  .heading h2 {
+    font-size: 18px;
+  }
+  .workspace .flex {
+    gap: 10px;
+  }
+  .hero img {
+    width: 26%;
+  }
+  .metrics span {
+    font-size: 11px;
+  }
+  .metrics strong {
+    font-size: 19px;
+  }
+  .workspace section {
+    padding: 15px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

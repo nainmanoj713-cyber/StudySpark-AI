@@ -19,7 +19,7 @@ Open http://127.0.0.1:5050 and try the photosynthesis sample. On macOS or Linux 
 ## Enable Gemini
 
 1. Create a key in [Google AI Studio](https://aistudio.google.com/apikey). Use a dedicated project with restricted quota and no billing if you want to avoid charges. Check model availability in your region.
-2. In PowerShell run `Copy-Item .env.example .env -ErrorAction Stop -WhatIf` to preview the destination. If .env does not exist run `Copy-Item .env.example .env`. Open .env locally and place the key after GEMINI_API_KEY=. Never put it in chat, frontend code or Git.
+2. If .env does not exist run `Copy-Item .env.example .env`. Open .env locally and place the key after GEMINI_API_KEY=. Save privately. Never put it in chat, frontend code or Git.
 3. Restart Flask. The Gemini AI badge indicates a configured key. Verify it by generating a summary, asking an unsupported question and trying a quiz. Invalid keys return an error. The server calls [Gemini 3.1 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite) over HTTPS with structured JSON output. GEMINI_MODEL overrides the default.
 4. Select English or Hindi in Settings for generated content. Navigation stays in English.
 
@@ -43,6 +43,8 @@ Import [this repository](https://github.com/nainmanoj713-cyber/StudySpark-AI) as
 .venv\Scripts\python browser_test.py
 ```
 
-The browser test uses installed Chrome, an isolated local demo server and synthetic material. It refreshes the screenshots. Gemini unit tests mock HTTP responses. See [Devpost draft and demo script](DEVPOST.md) and [project status](STATUS.md).
+The browser test uses installed Chrome, an isolated local server and synthetic material. It refreshes the demo screenshots before testing simulated AI responses. Gemini unit tests mock HTTP responses. See [Devpost draft and demo script](DEVPOST.md) and [project status](STATUS.md).
+
+For an opt-in live evaluation with free quota available run `.venv\Scripts\python -X utf8 live_check.py`. This sends up to eight requests based on a synthetic PDF. Check the printed answers and explanations against the source in both languages. Quote matching verifies text presence only. The model can still misinterpret that text.
 
 Lucide and Plus Jakarta Sans are bundled with their licenses in static/. The book illustration is original SVG.

@@ -71,12 +71,32 @@ class Tests(unittest.TestCase):
             else:
                 self.assertEqual(r.status_code, 422)
 
+    def test_source_validation(self):
+        data = self.post("quiz", count=2).json
+        topics = [q["topic"] for q in data["questions"]]
+        self.assertTrue(app.grounded(data, "quiz", notes, topics))
+        self.assertFalse(app.grounded(data, "quiz", notes, ["unrelated"]))
+        data["questions"][0]["source"] = "An invented supporting quotation."
+        self.assertFalse(app.grounded(data, "quiz", notes, topics))
+        data["questions"][0]["correct"] = 4
+        self.assertFalse(app.valid(data, "quiz", 2))
+        self.assertTrue(
+            app.grounded({"source": "Plants absorb\nsunlight"}, "summary", notes, [])
+        )
+        self.assertFalse(app.grounded({"source": "     "}, "summary", notes, []))
+
     @patch.object(app, "KEY", "dummy-secret")
     @patch("app.requests.post")
     def test_gemini(self, post):
         r = post.return_value
         r.status_code = 200
-        for raw, expected in [('{"answer":"प्रकाश"}', 200), ("{}", 502), ("oops", 502)]:
+        for raw, expected in [
+            ('{"answer":"प्रकाश","source":"Plants absorb sunlight"}', 200),
+            ('{"answer":null,"source":null}', 200),
+            ('{"answer":"made up","source":"not in the document"}', 502),
+            ("{}", 502),
+            ("oops", 502),
+        ]:
             r.json.return_value = {
                 "candidates": [{"content": {"parts": [{"text": raw}]}}]
             }
