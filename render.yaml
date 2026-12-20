@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: studyspark-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --threads 4 --timeout 90 app:app
+    healthCheckPath: /health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PYTHON_VERSION
+        value: 3.13.15

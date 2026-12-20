@@ -1,0 +1,90 @@
+import unittest
+import io
+from unittest.mock import patch
+import requests
+from reportlab.pdfgen.canvas import Canvas
+import app
+
+notes = "Plants absorb sunlight through chlorophyll. Roots take up nutrients and water. Leaves release oxygen during photosynthesis."
+headers = {"X-StudySpark": "1"}
+
+
+class Tests(unittest.TestCase):
+    def setUp(self):
+        app.calls.clear()
+        self.client = app.app.test_client()
+        key = patch.object(app, "KEY", "")
+        key.start()
+        self.addCleanup(key.stop)
+
+    def post(self, task, **kw):
+        return self.client.post(
+            "/study/" + task, json={"notes": notes, **kw}, headers=headers
+        )
+
+    def test_guard(self):
+        self.assertEqual(self.client.post("/pdf").status_code, 403)
+        for kw in [
+            dict(notes=" "),
+            dict(count=20),
+            dict(count=True),
+            dict(level=[]),
+            dict(notes="x" * 30001),
+        ]:
+            self.assertEqual(self.post("quiz", **kw).status_code, 400)
+        with self.client.get("/") as response:
+            self.assertIn(
+                "frame-ancestors", response.headers["Content-Security-Policy"]
+            )
+        for i in range(21):
+            r = self.post("summary")
+        self.assertEqual(r.status_code, 429)
+
+    def test_demo(self):
+        for level in ("Easy", "Medium", "Hard"):
+            data = self.post("quiz", count=2, level=level).json
+            self.assertTrue(app.valid(data, "quiz", 2))
+        self.assertIn(
+            "No matching", self.post("chat", history=[" dinosaurs "]).json["answer"]
+        )
+        self.assertIn(
+            "Roots", self.post("chat", history=["roots?", "more"]).json["answer"]
+        )
+        self.assertTrue(self.post("summary").json["revision"])
+
+    def test_pdf(self):
+        def upload(data):
+            return self.client.post(
+                "/pdf", data={"file": (io.BytesIO(data), "notes.pdf")}, headers=headers
+            )
+
+        for data in [b"html", b"%PDF-fake", b"x" * 5300000]:
+            self.assertGreaterEqual(upload(data).status_code, 400)
+        for line in ["", notes]:
+            stream = io.BytesIO()
+            pdf = Canvas(stream)
+            pdf.drawString(10, 500, line)
+            pdf.save()
+            r = upload(stream.getvalue())
+            if line:
+                self.assertEqual(r.json["notes"], notes)
+            else:
+                self.assertEqual(r.status_code, 422)
+
+    @patch.object(app, "KEY", "dummy-secret")
+    @patch("app.requests.post")
+    def test_gemini(self, post):
+        r = post.return_value
+        r.status_code = 200
+        for raw, expected in [('{"answer":"प्रकाश"}', 200), ("{}", 502), ("oops", 502)]:
+            r.json.return_value = {
+                "candidates": [{"content": {"parts": [{"text": raw}]}}]
+            }
+            res = self.post("chat", history=["क्या"], lang="Hindi")
+            self.assertEqual(res.status_code, expected)
+            self.assertNotIn(b"dummy-secret", res.data)
+            self.assertIn("Hindi", str(post.call_args.kwargs["json"]))
+        r.status_code = 429
+        self.assertEqual(self.post("summary").status_code, 429)
+        post.side_effect = requests.Timeout()
+        self.assertEqual(self.post("quiz").status_code, 504)
