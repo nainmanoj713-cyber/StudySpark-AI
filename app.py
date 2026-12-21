@@ -355,11 +355,20 @@ def study(action):
         "chat": "Answer the last student question in a short complete sentence, using prior questions only for context. If unsupported return {answer:null,source:null}. Otherwise return {answer:string,source:string}. Use the shortest complete supporting sentence from the notes.",
         "quiz": f"Write {count} unique {level} MCQs prioritizing focus topics. {difficulty[level]} "
         "Use distinct concepts, one unambiguous answer each. Check the zero-based correct index and explain why the chosen answer follows from the exact quotation. No all/none options. "
+        "When previous questions are provided in questions, ask about the same concepts from a new angle. Change the phrasing and distractors. Never copy an earlier question verbatim. "
         + "If focus is supplied reuse those exact topic names once each. Format {questions:[{question:string,options:four distinct strings,correct:zero-based integer,topic:short stable concept name,explanation:string citing notes}]}.",
     }
+    language_rule = (
+        "सभी व्याख्याएँ, शीर्षक, सामान्य संज्ञाएँ, प्रश्न और विकल्प स्वाभाविक हिंदी में लिखें। "
+        "अंग्रेज़ी के शब्दों को वाक्य में न मिलाएँ। व्यक्तियों के नाम, तिथियाँ और इकाइयाँ भी देवनागरी में लिखें। "
+        "केवल source में मूल पाठ ज्यों का त्यों रखें और दिए हुए focus नाम को topic में न बदलें। "
+        if lang == "Hindi"
+        else "Write fluent English even if the source text is in another language. "
+    )
     data = generate(
         f"Respond in {lang} throughout, except literal quotes, proper names and supplied focus labels. "
         "Preserve numbers, dates, units and qualifiers. Never add facts. Use numerals for quantities. When discussing photosynthesis, describe energy conversion accurately, never creation of energy. "
+        + language_rule
         + prompt[action]
         + " Include a source field in each question object or at the top level for chat and summary. It must be one exact, contiguous supporting quotation from notes, 8 to 1200 characters. Never translate the quotation. Use null only for unsupported chat.",
         dict(notes=notes, questions=history, focus=focus, action=action, count=count),

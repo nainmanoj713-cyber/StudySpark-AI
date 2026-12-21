@@ -1,35 +1,49 @@
-# Development report
+# StudySpark AI · verification and submission notes
 
-- Inspection found an empty workspace. No V2 source was available to run or compare. This implementation follows the supplied brief.
-- Installed dependencies in an isolated environment. Built the Flask server, study dashboard, PDF import, optional Gemini integration, bilingual study tools, local progress and revision.
-- Backend tests passed for demo logic, input limits, HTTP protections, PDF text extraction, blank, invalid and oversized uploads, simulated Gemini responses, timeout and quota errors.
-- Chrome demo checks passed for summary, scoring, revision, assistant lookup, Hindi quiz, PDF import, safe title rendering, persistence, dark theme toggle and overflow across eight views at 320, 390 and 768 CSS pixels. Physical phone, screen reader and load testing remain outstanding.
-- Deployment configuration and submission draft prepared. The free Render deployment and live Gemini checks are complete. Video recording and submission remain pending.
+[Public app](https://studyspark-ai-y5dl.onrender.com/) · [Release identifier](https://studyspark-ai-y5dl.onrender.com/health) · [Test input](Kesar.pdf) · [Devpost story and 160-second script](DEVPOST.md)
 
-## Before submission
+## Findings and changes
 
-The [schedule](https://slayy-hacks.devpost.com/details/dates) lists December 25, 2026 at 5 pm EST. The [rules](https://slayy-hacks.devpost.com/rules) mention December 7. Confirm eligibility and the operative cutoff with organizers immediately. Keep December 24 as the internal target if the later date applies.
+- A single legacy list put a Hindi document on the English dashboard. Original sample IDs, titles, text and sample flags must match before migration. Renamed examples and personal material are preserved. The locale persists on this device.
+- A single summary slot could display the previous language. Results now belong to a note and language, provider mode and exact text. Changing selection cancels the browser request. A server call already underway can still consume quota.
+- PDF extraction used to lose page breaks. Physical pages now stay separate. A unique match gets a page label. Repeated and spanning quotes have no inferred page. Editing the extracted text disables the original page association.
+- Revision lists now rank unresolved concepts by the number of missed attempts per note. The plan shows source evidence and previous versus latest scores. The latest attempt covering a topic determines whether it remains open. This is a review queue, not a mastery estimate.
+- Material selection stays available during generation. Submission controls disable while waiting. Interface text, recovery notices and the three original examples have English and Hindi versions. The selected notes, generated content and prior attempt evidence retain their original text.
+- Quiz validation compares choices and prompts after normalizing case, spacing and punctuation. Prompts distinguish recall, relationships and application. A script check catches some wrong-language output. Exact matching cannot establish semantic accuracy, scientific correctness or a unique defensible answer in every case.
 
-Review authorship, eligibility, original work, AI disclosure and actual demo mode. Include team details, problem, implementation, working demo or video, screenshots and accessible source. Verify all links signed out. Review the draft against your experience before publishing.
+## Automated evidence
 
-## Final review
+- Eight Flask unit tests cover input lengths, Hindi notes, demo tasks, malformed and oversized uploads, unsupported types, image-only pages, duplicate choices, missing evidence, malformed model replies, throttling, timeouts and request headers. Provider failures are simulated.
+- Chrome ran the original browser suite with synthetic input, a demo server and a stubbed model. It covers note editing, deletion within the test profile, safe rendering, persistence, scoring, revision, assistant lookup, keyboard submission, reduced motion and theme switching.
+- The Chrome audit tested migration, edits, personal notes, refresh, network failure, disabled submission and two delayed responses after switching language or document. It checked eight views at 320, 375, 390, 768, 1024 and 1440 CSS pixels. No horizontal document overflow was detected. These are browser viewport tests, not physical-device or assistive-technology certification.
+- The Kesar browser test uses synthetic controlled responses locally. Its live variant uses real Gemini responses. It deliberately chooses the returned correct index on four questions and a different index on one to test scoring. The responses need separate human-readable review.
 
-All eight views and the note editor were visually inspected locally. The interface now distinguishes demo search from Gemini chat, includes a source preview, reveals passages for missed topics, shows quiz progress and gives score history in both themes. Nine screenshots use the credential-free demo. Five unit tests and a Chrome walkthrough cover synthetic PDFs, invalid data, simulated AI responses, literal quote matching, revision and persistence. The following live checks use synthetic inputs and are limited in scope.
+## Public release ee4302b
 
-## Production verification
+The existing Render Free service reported ee4302bdbacb. A fresh Chrome profile imported the two-page PDF and generated guides in both languages. Switching back recovered each guide. The first Hindi overview retained some English nouns and the first retry repeated the question. Follow-up changes give explicit Devanagari instructions and supply the missed question for rephrasing.
 
-[StudySpark AI](https://studyspark-ai-y5dl.onrender.com/) runs on Render Free. A clean Chrome session uploaded a water phase-change PDF, generated an English Gemini summary and two supported questions, scored one deliberate error at 50%, confirmed one review topic and the analytics score, and checked the assistant’s evaporation answer against its source. See [live study guide](screenshots/live-summary.png) and [live assistant](screenshots/live-assistant.png).
+| Prompt | English result | Hindi result | Evidence |
+|---|---|---|---|
+| Mango trees | 37 | 37 | Page 1 |
+| Lemon trees | 14 | 14 | Page 1 |
+| Leader | Mira | मीरा | Page 1 |
+| Measurement day | Friday | शुक्रवार | Page 2 |
+| Blue tanks | 6 | 6 | Page 2 |
+| Each tank | 250 litres | 250 लीटर | Page 2 |
+| Budget | Unavailable | Unavailable | No citation |
 
-The separate live_check.py test used an English synthetic PDF with English and Hindi responses. Eight requests passed after adding schema constraints and handling unsupported questions with a null source. Both languages correctly reported 17 seeds and declined to name a funder. All four quiz answers agreed with the document. Free quota and cold starts may affect availability.
+All 14 assistant checks passed. The five quiz answers covered the start date, mango count, leader, total capacity (6 × 250 = 1,500 litres) and Friday measurements. A deliberate date error scored 4/5. One item appeared on the plan. The correct retry cleared that item. After refresh the two scores were 80% and 100%, a difference of 20 percentage points. The app displayed 90% because attempts count equally. Pooled accuracy would be 5/6. Neither measure establishes long-term retention.
 
-## Judging priorities
+A separate clean production pass checked all eight screens at the same six widths in both languages. The app returned HTTP 200. The GitHub API lookup appended to that layout check did not return a SHA. Git remote verification is tracked separately.
 
-Based on the [official rules](https://slayy-hacks.devpost.com/rules).
+## Judging and eligibility
 
-| Criterion | Weight | Demonstration or next improvement |
-|---|---|---|
-| Innovation and originality | 25% | Show one mistake becoming a source-backed recall prompt and a targeted retry. |
-| Technical implementation | 25% | Demonstrate PDF import and explain the rejection of an invented source quote. |
-| Real world impact | 20% | Ask classmates to try a short chapter and record delayed recall with consent before claiming learning gains. |
-| AI integration and responsible use | 15% | Show an unsupported question and inspect the evidence for each answer. |
-| User experience and presentation | 15% | Use the timed walkthrough, a clear close-up of revision and a Hindi or mobile screenshot. |
+The [written rules](https://slayy-hacks.devpost.com/rules) and [overview](https://slayy-hacks.devpost.com/) assign 25% each to innovation and technical implementation, 20% to impact and 15% each to responsible AI and UX/presentation. The separate Judging Criteria block on the overview instead lists 30 points each for innovation and technical execution and 20 each for UX and presentation/impact. No assumption about which rubric prevails.
+
+Show the source-backed retry first, then the missing budget answer and language switch. Keep the original PDF visible for verification. Explain equal weighting and the small sample. Actual learning gains would require a consented delayed-recall study.
+
+The [prize listing](https://slayy-hacks.devpost.com/) describes a $500 Best Beginner Hack for the highest scoring project made entirely by first-time hackathon participants. The eligibility panel also lists students above the legal age of majority in their country, geographic restrictions and no companies or professional organizations. Solo participation is permitted. First-time status and personal eligibility are unconfirmed.
+
+The [schedule](https://slayy-hacks.devpost.com/details/dates) lists December 25, 2026 at 5 pm EST and judging December 26–30. The overview header matches, but its narrative and the rules state December 7. The overview also directs participants to the displayed Devpost time. A formal extension has not been established. Confirm with the organizer before relying on either date.
+
+No Devpost entry has been submitted. No paid service was activated. Recording and approval remain with the participant.

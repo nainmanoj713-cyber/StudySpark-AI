@@ -627,8 +627,8 @@ function content() {
       heading(t("Privacy and storage"), t("Saved on this device")) +
       "<p>" +
       tr(
-        "This browser stores notes, summaries, quiz scores and review passages. Our server extracts PDF text. In Gemini mode Google receives the selected text, recent questions and replies or practice topics for the requested task. Avoid private material.",
-        "नोट्स, सारांश, अंक और दोहराई के अंश इस ब्राउज़र में सहेजे जाते हैं। सर्वर पीडीएफ से पाठ निकालता है। Gemini मोड में चुना हुआ पाठ और काम के अनुसार हाल के सवाल-जवाब या अभ्यास के विषय Google को भेजे जाते हैं। निजी जानकारी न डालें।",
+        "This browser stores notes, summaries, quiz questions, scores and review passages. Our server extracts PDF text. In Gemini mode Google receives the selected text and relevant context, such as recent questions and replies or missed questions and practice topics. Avoid private material.",
+        "नोट्स, सारांश, प्रश्न, अंक और दोहराई के अंश इस ब्राउज़र में सहेजे जाते हैं। सर्वर पीडीएफ से पाठ निकालता है। Gemini मोड में चुना हुआ पाठ और काम के अनुसार हाल के सवाल-जवाब या गलत किए गए प्रश्न और अभ्यास के विषय Google को भेजे जाते हैं। निजी जानकारी न डालें।",
       ) +
       "</p>" +
       btn("clear", t("Clear local data"), "trash-2") +
@@ -1014,11 +1014,24 @@ async function act(id) {
   }
   if (id === "quiz" || id.startsWith("practice")) {
     const focus = id === "quiz" ? [] : weak(set).slice(0, 10);
+    const previous = focus
+      .map((topic) => {
+        const run = db.runs.findLast(
+          (r) =>
+            r.id === set.id &&
+            r.topics.some(([name, miss]) => name === topic && miss),
+        );
+        return run?.questions?.[
+          run.topics.findIndex(([name, miss]) => name === topic && miss)
+        ];
+      })
+      .filter(Boolean);
     quiz = (
       await study("quiz", {
         count: focus.length || +$("#count").value,
         level: focus.length ? "Medium" : $("#difficulty").value,
         focus,
+        history: previous,
       })
     ).questions;
     page = 3;
@@ -1034,6 +1047,7 @@ async function act(id) {
         title: set.title,
         date: new Date().toLocaleDateString(),
         topics,
+        questions: quiz.map((q) => q.question),
         explanations: quiz.map((q) => q.explanation),
         sources: quiz.map((q) => q.source || q.explanation),
         score: Math.round(

@@ -99,6 +99,8 @@ def fixture(instruction, payload):
                 return dict(answer=f[2 + hi], source=pages[f[4]][f[5]])
         return dict(answer=None, source=None)
     qs = []
+    if payload["focus"]:
+        assert payload["questions"] == [facts[0][0]]
     for f in facts[:5]:
         topic = f[0].split("?")[0]
         if payload["focus"] and topic not in payload["focus"]:
@@ -106,7 +108,7 @@ def fixture(instruction, payload):
         quote = pages[f[4]][f[5]]
         qs.append(
             dict(
-                question=f[0],
+                question="What was the mango tree count?" if payload["focus"] else f[0],
                 options=[f[2], "X", "Y", "Z"],
                 topic=topic,
                 source=quote,
