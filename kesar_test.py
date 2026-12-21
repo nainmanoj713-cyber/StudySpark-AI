@@ -157,7 +157,7 @@ with sync_playwright() as pw:
                     path=f"screenshots/final-{width}-" + name + ".png", full_page=True
                 )
 
-        def perform(action):
+        def perform(action, retry_timeout=True):
             if LIVE and action != "add":
                 time.sleep(6)
             with p.expect_response(
@@ -169,6 +169,10 @@ with sync_playwright() as pw:
                     click(action)
             r = resp.value
             data = r.json()
+            if LIVE and r.status == 504 and retry_timeout:
+                print("504 retry", action, flush=True)
+                p.wait_for_selector("body:not(.busy)")
+                return perform(action, False)
             if r.status != 200:
                 raise AssertionError((action, r.status, data.get("error")))
             p.wait_for_selector("body:not(.busy)")
@@ -203,12 +207,18 @@ with sync_playwright() as pw:
                 if lang == "Hindi"
                 else re.search("[A-Za-z]", a["summary"])
             )
+            for line in [a["summary"], *a["concepts"], *a["revision"]]:
+                assert not re.search(r"irrigat|सिंचाई|सिंचन|संचयन", line, re.I), line
             shot(lang)
             click("switch")
         for s in summaries:
             assert s in p.inner_text("#view")
             click("switch")
         print("Cache switching passed", flush=True)
+        if "--summaries-only" in sys.argv:
+            print("PASS summaries", width, flush=True)
+            p.close()
+            continue
         click("p3")
         qs = perform("quiz")["questions"]
         assert len(qs) == 5

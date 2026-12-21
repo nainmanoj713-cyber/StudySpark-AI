@@ -351,7 +351,13 @@ def study(action):
     if action == "quiz" and len(notes.split()) < count * 3:
         abort(400, "Add more detail or request fewer questions.")
     prompt = {
-        "summary": "Write {summary:string, concepts:string[] of terms with definitions, revision:string[] of key takeaways}. Only state explicit facts. Do not infer goals, causes, outcomes or other background.",
+        "summary": "Write {summary:string, concepts:string[] of terms with definitions, revision:string[] of key takeaways}. Only state explicit facts. Do not infer goals, causes, outcomes or other background. "
+        "Use separate sentences for separate facts. Before returning any field, remove implied purposes, dates or links between events unless explicitly stated. "
+        + (
+            "हर वाक्य में केवल मूल पाठ का सीधा अनुवाद या संक्षेप दें। किसी वस्तु के उपयोग का उद्देश्य न जोड़ें। यदि पाठ में केवल उपकरण का उल्लेख है तो उसका काम या उसे इस्तेमाल करने का कारण न लिखें। "
+            if lang == "Hindi"
+            else ""
+        ),
         "chat": "Answer the last student question in a short complete sentence, using prior questions only for context. If unsupported return {answer:null,source:null}. Otherwise return {answer:string,source:string}. Use the shortest complete supporting sentence from the notes.",
         "quiz": f"Write {count} unique {level} MCQs prioritizing focus topics. {difficulty[level]} "
         "Use distinct concepts, one unambiguous answer each. Check the zero-based correct index and explain why the chosen answer follows from the exact quotation. No all/none options. "
