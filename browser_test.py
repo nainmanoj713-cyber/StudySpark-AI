@@ -74,6 +74,7 @@ with sync_playwright() as pw:
     p.wait_for_selector(".option")
     assert "रिक्त" in p.inner_text("#view")
     snap("hindi")
+    click("switch")
     click("p0")
     click("add")
     stream = io.BytesIO()

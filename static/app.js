@@ -15,7 +15,7 @@ const icon = (n) => '<i data-lucide="' + n + '"></i>',
     (i ? icon(i) : "") +
     label +
     "</button>";
-const samples = [
+const legacy = [
   [
     "Photosynthesis",
     "Plants use photosynthesis to convert sunlight into chemical energy. Chlorophyll absorbs light in the chloroplasts of plant cells. The light reactions split water and release oxygen. The Calvin cycle uses carbon dioxide to produce sugars. Stomata are tiny pores that allow gases to enter and leave a leaf. Roots absorb water and minerals from the soil. Glucose stores energy in chemical bonds.",
@@ -29,6 +29,49 @@ const samples = [
     "सूर्य की गर्मी से पानी का वाष्पीकरण होता है। जलवाष्प ठंडी होकर छोटी बूंदों में बदल जाती है। संघनन से बादल बनते हैं। वर्षा से पानी धरती पर वापस आता है। नदियाँ पानी को समुद्र तक ले जाती हैं। भूमि के नीचे जमा जल को भूजल कहते हैं।",
   ],
 ].map(([title, notes], id) => ({ title, notes, id, sample: true }));
+const library = {
+  English: [
+    legacy[0],
+    { ...legacy[1], title: "Newton's Laws of Motion" },
+    {
+      title: "Water Cycle",
+      notes:
+        "The Sun’s heat causes water to evaporate. Water vapor cools and turns into tiny droplets. Condensation forms clouds. Rain returns water to Earth. Rivers carry water to the sea. Water stored below the ground is called groundwater.",
+    },
+  ],
+  Hindi: [
+    {
+      title: "प्रकाश संश्लेषण",
+      notes:
+        "प्रकाश संश्लेषण में पौधे सूर्य की प्रकाश ऊर्जा को रासायनिक ऊर्जा में बदलते हैं। पादप कोशिकाओं के हरितलवकों में क्लोरोफिल प्रकाश को अवशोषित करता है। प्रकाशीय अभिक्रियाओं में जल का विघटन होता है और ऑक्सीजन निकलती है। कैल्विन चक्र में कार्बन डाइऑक्साइड से शर्करा बनती है। रंध्र पत्ती के छोटे छिद्र हैं जिनसे गैसों का आदान-प्रदान होता है। जड़ें मिट्टी से जल और खनिज सोखती हैं। ग्लूकोज़ के रासायनिक बंधों में ऊर्जा संचित रहती है।",
+    },
+    {
+      title: "न्यूटन के गति के नियम",
+      notes:
+        "जड़त्व किसी वस्तु की गति की अवस्था में बदलाव का विरोध करने की प्रवृत्ति है। परिणामी बल से त्वरण उत्पन्न होता है। द्रव्यमान त्वरण के प्रतिरोध का माप है। परिणामी बल द्रव्यमान और त्वरण के गुणनफल के बराबर होता है। हर क्रिया की बराबर और विपरीत प्रतिक्रिया होती है। घर्षण दो सतहों के बीच सापेक्ष गति का विरोध करता है।",
+    },
+    legacy[2],
+  ],
+};
+function localizeSamples() {
+  for (const s of db.sets) {
+    if (!s.sample || !Number.isInteger(s.id) || !legacy[s.id]) continue;
+    const matches = [legacy, library.English, library.Hindi].some(
+      (list) => list[s.id].title === s.title && list[s.id].notes === s.notes,
+    );
+    if (matches) {
+      const { title, notes } = library[db.lang][s.id];
+      Object.assign(s, { title, notes });
+    } else s.sample = false;
+  }
+}
+// A note owns its cache. Text edits create a new identity; localized editions
+// store their exact source text alongside the result to detect later changes.
+const cacheKey = () => db.lang + (ai ? ":gemini" : ":demo");
+function cached() {
+  const entry = set.summaries?.[cacheKey()];
+  return entry?.notes === set.notes ? entry.result : null;
+}
 const pages = [
   "Dashboard",
   "My Notes",
@@ -50,7 +93,7 @@ const icons = [
   "settings",
 ];
 let db = JSON.parse(localStorage.spark || "null") || {
-    sets: samples,
+    sets: structuredClone(legacy),
     runs: [],
     lang: "English",
   },
@@ -60,7 +103,10 @@ let db = JSON.parse(localStorage.spark || "null") || {
   quiz = null,
   answers = [],
   chat = [],
-  timer;
+  timer,
+  pending,
+  imported;
+localizeSamples();
 const save = () => {
   try {
     localStorage.spark = JSON.stringify(db);
@@ -70,7 +116,7 @@ const save = () => {
 };
 function warn(msg) {
   clearTimeout(timer);
-  $("#toast").textContent = msg;
+  $("#toast").textContent = t(msg);
   $("#toast").hidden = false;
   timer = setTimeout(() => ($("#toast").hidden = true), 6000);
 }
@@ -90,7 +136,16 @@ function weak(s) {
         ),
       ),
     );
-  return [...status].filter((x) => x[1]).map((x) => x[0]);
+  return [...status]
+    .filter((x) => x[1])
+    .map((x) => x[0])
+    .sort((a, b) => missesFor(s, b) - missesFor(s, a));
+}
+function missesFor(s, topic) {
+  return db.runs.filter(
+    (r) =>
+      r.id === s.id && r.topics.some(([name, miss]) => name === topic && miss),
+  ).length;
 }
 const select = (id, options, value) =>
   '<select aria-label="' +
@@ -113,7 +168,11 @@ const select = (id, options, value) =>
   "</select>";
 function notesList(all = false) {
   if (!db.sets.length)
-    return "<section>Paste your first note or import a PDF to start studying.</section>";
+    return (
+      "<section>" +
+      t("Paste your first note or import a PDF to start studying.") +
+      "</section>"
+    );
   return (
     '<section class="list">' +
     db.sets
@@ -130,10 +189,12 @@ function notesList(all = false) {
             '</span><span class="grow">' +
             esc(s.title) +
             "<small>" +
-            (s.sample ? "Sample notes" : esc(s.date)) +
+            (s.sample ? t("Sample notes") : esc(s.date)) +
             " · " +
             s.notes.trim().split(/\s+/).length +
-            " words</small></span>" +
+            " " +
+            t("words") +
+            "</small></span>" +
             icon("chevron-right"),
           "",
           "row",
@@ -147,14 +208,24 @@ function dashboard() {
   return (
     '<div class="hero"><div><b>' +
     icon("sparkles") +
-    (ai ? " Your AI study companion" : " Your study companion") +
-    '</b><h1>Ready to study?</h1><p>Turn your notes into summaries, quizzes, and smarter revision.</p><div class="flex">' +
-    btn("add", "Add notes", "plus", "primary") +
-    btn("pdf", "Upload PDF", "upload", "secondary") +
+    (ai ? t("Your AI study companion") : t("Your study companion")) +
+    "</b><h1>" +
+    t("Ready to study?") +
+    "</h1><p>" +
+    t("Turn your notes into summaries, quizzes, and smarter revision.") +
+    '</p><div class="flex">' +
+    btn("add", t("Add notes"), "plus", "primary") +
+    btn("pdf", t("Upload PDF"), "upload", "secondary") +
     '</div></div><img alt="" src="/static/books.svg"></div>' +
-    '<h2>Quick actions</h2><div class="grid">' +
-    ["Summarize notes", "Generate quiz", ai ? "Ask AI" : "Search notes"]
-      .map((t, i) =>
+    "<h2>" +
+    t("Quick actions") +
+    '</h2><div class="grid">' +
+    [
+      t("Summarize notes"),
+      t("Generate quiz"),
+      ai ? t("Ask AI") : t("Search notes"),
+    ]
+      .map((label, i) =>
         btn(
           "p" + (2 + i),
           '<div class="flex"><span class="tile t' +
@@ -164,12 +235,16 @@ function dashboard() {
             "</span>" +
             icon("arrow-up-right") +
             "</div><strong>" +
-            t +
+            label +
             "</strong><small>" +
             [
-              ai ? "Get key points and definitions" : "Review key passages",
-              "Test yourself with custom quizzes",
-              ai ? "Chat with your study material" : "Find answers by keyword",
+              ai
+                ? t("Get key points and definitions")
+                : t("Review key passages"),
+              t("Test yourself with custom quizzes"),
+              ai
+                ? t("Chat with your study material")
+                : t("Find answers by keyword"),
             ][i] +
             "</small>",
           "",
@@ -178,16 +253,20 @@ function dashboard() {
       )
       .join("") +
     "</div>" +
-    '<div class="cols"><div><div class="flex"><h2>Recent notes</h2>' +
-    btn("p1", "View all " + icon("arrow-right"), "", "link") +
+    '<div class="cols"><div><div class="flex"><h2>' +
+    t("Recent notes") +
+    "</h2>" +
+    btn("p1", t("View all") + icon("arrow-right"), "", "link") +
     "</div>" +
     notesList() +
-    "</div><div><h2>Your progress</h2><section>" +
+    "</div><div><h2>" +
+    t("Your progress") +
+    "</h2><section>" +
     [
-      ["Quizzes taken", db.runs.length, "list-checks"],
-      ["Average score", average(db.runs), "chart-column"],
+      [t("Quizzes taken"), db.runs.length, "list-checks"],
+      [t("Average score"), average(db.runs), "chart-column"],
       [
-        "Topics to revise",
+        t("Topics to revise"),
         db.sets.reduce((a, s) => a + weak(s).length, 0),
         "target",
       ],
@@ -202,13 +281,24 @@ function dashboard() {
           "</strong></div>",
       )
       .join("") +
-    btn("p5", "View analytics " + icon("arrow-right"), "", "link") +
+    btn("p5", t("View analytics") + icon("arrow-right"), "", "link") +
     "</section></div></div>"
   );
 }
+function reference(s, source) {
+  if (!source || !s.pdfPages) return "";
+  const norm = (x) => x.replace(/\s+/gu, " ").trim();
+  const matches = s.pdfPages.flatMap((p, i) =>
+    norm(p).includes(norm(source)) ? [i + 1] : [],
+  );
+  return matches.length === 1 ? " · " + tr("Page ", "पृष्ठ ") + matches[0] : "";
+}
 function evidence(source) {
   return source
-    ? "<details><summary>View source passage</summary><blockquote>" +
+    ? "<details><summary>" +
+        t("View source passage") +
+        reference(set, source) +
+        "</summary><blockquote>" +
         esc(source) +
         "</blockquote></details>"
     : "";
@@ -228,31 +318,78 @@ function heading(title, text) {
 }
 function review(s) {
   const misses = weak(s);
+  const runs = db.runs.filter((r) => r.id === s.id);
+  const frequency = (t) => missesFor(s, t);
   return (
     "<section><h3>" +
     esc(s.title) +
-    "</h3><p>Recall each concept, then reveal the original passage to check yourself.</p>" +
+    "</h3>" +
+    comparison(runs) +
+    "<p>" +
+    tr(
+      "Start with the most frequently missed concept. Recall it, check the passage, then retry. A correct retry removes it from this list.",
+      "सबसे अधिक बार छूटे विषय से शुरू करें। याद करके मूल अंश देखें और फिर अभ्यास करें। सही उत्तर देने पर विषय सूची से हट जाएगा।",
+    ) +
+    "</p>" +
     misses
-      .map((t) => {
+      .map((t, i) => {
         const run = db.runs
           .slice()
           .reverse()
           .find((r) => r.id === s.id && r.topics.some(([x]) => x === t));
-        const quote =
-          run.sources?.[run.topics.findIndex(([x, m]) => x === t && m)];
+        const index = run.topics.findIndex(([x, m]) => x === t && m);
+        const quote = run.sources?.[index],
+          explanation = run.explanations?.[index];
         return (
           "<details><summary>" +
+          (i + 1) +
+          ". " +
           esc(t) +
-          "</summary><blockquote>" +
-          esc(quote || s.notes) +
-          "</blockquote></details>"
+          " · " +
+          tr("Misses", "गलत प्रयास") +
+          " " +
+          frequency(t) +
+          reference(s, quote) +
+          "</summary>" +
+          (explanation && explanation !== quote
+            ? "<p>" + esc(explanation) + "</p>"
+            : "") +
+          (quote
+            ? "<blockquote>" + esc(quote) + "</blockquote>"
+            : "<p>" +
+              tr(
+                "Open the original notes to review this attempt.",
+                "इस प्रयास के लिए मूल नोट्स खोलें।",
+              ) +
+              "</p>") +
+          "</details>"
         );
       })
       .join("") +
     '<div class="flex">' +
-    btn("open" + s.id, "Read notes", "book-open") +
-    btn("practice" + s.id, "Practice weak topics", "target", "primary") +
+    btn("open" + s.id, t("Read notes"), "book-open") +
+    btn("practice" + s.id, t("Practice weak topics"), "target", "primary") +
     "</div></section>"
+  );
+}
+function comparison(runs) {
+  if (runs.length < 2) return "";
+  const [before, after] = runs.slice(-2);
+  const change = after.score - before.score;
+  return (
+    '<p class="compare">' +
+    tr("Previous", "पिछला") +
+    " " +
+    before.score +
+    "% → " +
+    t("Latest") +
+    " " +
+    after.score +
+    "% (" +
+    (change > 0 ? "+" : "") +
+    change +
+    tr(" percentage points", " प्रतिशत अंक") +
+    ")</p>"
   );
 }
 function tool() {
@@ -260,34 +397,46 @@ function tool() {
   const intro =
     '<section class="source"><b>' +
     icon("book-open") +
-    ' Study material</b><div class="flex">' +
+    t("Study material") +
+    '</b><div class="flex">' +
     select(
       "material",
       db.sets.map((s) => [s.id, s.title]),
       set.id,
     ) +
-    btn("add", "Add notes", "plus", "primary") +
-    "</div><details><summary>Preview notes</summary><blockquote>" +
+    btn("add", t("Add notes"), "plus", "primary") +
+    "</div><details><summary>" +
+    t("Preview notes") +
+    "</summary><blockquote>" +
     esc(set.notes) +
     "</blockquote></details><small>" +
     (ai
-      ? "Selected notes and questions are sent to Gemini. Check answers against the source."
-      : "Demo mode · Uses excerpts, missing words and keyword search in the original language.") +
+      ? t(
+          "Selected notes and questions are sent to Gemini. Check answers against the source.",
+        )
+      : t(
+          "Demo mode · Uses excerpts, missing words and keyword search in the original language.",
+        )) +
     "</small></section>";
   if (page === 2) {
-    const a = set.summary;
+    const a = cached();
     return (
       intro +
       '<section><div class="flex">' +
       heading(
-        "Study guide",
-        ai
-          ? "Overview, definitions and takeaways"
-          : "Extract key sentences for a quick review.",
+        t("Study guide"),
+        !a
+          ? tr(
+              "No English guide saved. Generate one for these notes.",
+              "हिंदी सारांश अभी सहेजा नहीं गया है। इन नोट्स का सारांश बनाएँ।",
+            )
+          : ai
+            ? t("Overview, definitions and takeaways")
+            : t("Extract key sentences for a quick review."),
       ) +
       btn(
         "summary",
-        a ? "Regenerate" : "Generate summary",
+        a ? t("Regenerate") : t("Generate summary"),
         "sparkles",
         "primary",
       ) +
@@ -295,20 +444,22 @@ function tool() {
       (a
         ? "<section><b>" +
           esc(a.mode) +
-          "</b><h2>Overview</h2>" +
+          "</b><h2>" +
+          t("Overview") +
+          "</h2>" +
           esc(a.summary) +
           evidence(a.source) +
           ["concepts", "revision"]
             .map(
               (k, i) =>
                 "<h2>" +
-                ["Key concepts", "Revision notes"][i] +
+                [t("Key concepts"), t("Revision notes")][i] +
                 "</h2><ul>" +
                 a[k].map((x) => "<li>" + esc(x) + "</li>").join("") +
                 "</ul>",
             )
             .join("") +
-          btn("p3", "Quiz me on this", "brain", "primary") +
+          btn("p3", t("Quiz me on this"), "brain", "primary") +
           "</section>"
         : "")
     );
@@ -318,10 +469,12 @@ function tool() {
       intro +
       "<section>" +
       heading(
-        ai ? "Ask about your notes" : "Find a passage",
+        ai ? t("Ask about your notes") : t("Find a passage"),
         ai
-          ? "Ask a follow-up or check a source quotation."
-          : "Type a keyword from your notes. Demo mode returns matching sentences.",
+          ? t("Ask a follow-up or check a source quotation.")
+          : t(
+              "Type a keyword from your notes. Demo mode returns matching sentences.",
+            ),
       ) +
       chat
         .map(
@@ -334,8 +487,12 @@ function tool() {
             "</div>",
         )
         .join("") +
-      '<form class="flex"><input required maxlength="800" aria-label="Question" placeholder="Ask about your notes…" id="question">' +
-      btn("ask", "Ask", "send", "primary") +
+      '<form class="flex"><input required maxlength="800" aria-label="' +
+      t("Question") +
+      '" placeholder="' +
+      t("Ask about your notes…") +
+      '" id="question">' +
+      btn("ask", t("Ask"), "send", "primary") +
       "</form></section>"
     );
   if (!quiz)
@@ -343,25 +500,29 @@ function tool() {
       intro +
       "<section>" +
       heading(
-        "Build your quiz",
+        t("Build your quiz"),
         ai
-          ? "Four choices per question, with evidence after scoring."
-          : "One blank per sentence. Difficulty changes how similar the choices are in length.",
+          ? t("Four choices per question, with evidence after scoring.")
+          : t(
+              "One blank per sentence. Difficulty changes how similar the choices are in length.",
+            ),
       ) +
-      '<div class="pair"><label>Difficulty' +
+      '<div class="pair"><label>' +
+      t("Difficulty") +
       select(
         "difficulty",
-        ["Easy", "Medium", "Hard"].map((x) => [x, x]),
+        ["Easy", "Medium", "Hard"].map((x) => [x, t(x)]),
         "Medium",
       ) +
-      "</label><label>Questions" +
+      "</label><label>" +
+      t("Questions") +
       select(
         "count",
         Array.from({ length: 10 }, (_, i) => [i + 1, i + 1]),
         5,
       ) +
       "</label></div>" +
-      btn("quiz", "Start quiz", "play", "primary") +
+      btn("quiz", t("Start quiz"), "play", "primary") +
       "</section>"
     );
   let q = quiz[answers.length];
@@ -369,11 +530,15 @@ function tool() {
     return (
       '<section class="exam"><div class="flex"><b>' +
       esc(set.title) +
-      "</b><small>Question " +
+      "</b><small>" +
+      t("Question") +
+      " " +
       (answers.length + 1) +
-      " of " +
+      " / " +
       quiz.length +
-      '</small></div><progress aria-label="Question" value="' +
+      '</small></div><progress aria-label="' +
+      t("Question") +
+      '" value="' +
       (answers.length + 1) +
       '" max="' +
       quiz.length +
@@ -393,15 +558,18 @@ function tool() {
       "</section>"
     );
   return (
-    "<section><b>Quiz results · " +
+    "<section><b>" +
+    t("Quiz results") +
+    " · " +
     db.runs.at(-1).score +
     "%</b><h2>" +
     answers.filter((x, i) => quiz[i].correct === x).length +
-    " of " +
+    " / " +
     quiz.length +
-    ' correct</h2><div class="flex">' +
-    btn("p6", "Smart revision", "target", "primary") +
-    btn("p3", "New quiz", "rotate-ccw") +
+    tr(" correct", " सही") +
+    '</h2><div class="flex">' +
+    btn("p6", t("Smart revision"), "target", "primary") +
+    btn("p3", t("New quiz"), "rotate-ccw") +
     "</div>" +
     quiz
       .map(
@@ -409,14 +577,18 @@ function tool() {
           '<hr><strong class="' +
           (q.correct === answers[i] ? "pass" : "miss") +
           '">' +
-          (q.correct === answers[i] ? "✓ Correct" : "✗ Review") +
+          (q.correct === answers[i] ? t("✓ Correct") : t("✗ Review")) +
           " · " +
           esc(q.topic) +
           "</strong><p>" +
           esc(q.question) +
-          "</p>Your answer — " +
+          "</p>" +
+          t("Your answer") +
+          " — " +
           esc(q.options[answers[i]]) +
-          "<br>Correct answer — " +
+          "<br>" +
+          t("Correct answer") +
+          " — " +
           esc(q.options[q.correct]) +
           "<p>" +
           esc(q.explanation) +
@@ -432,8 +604,15 @@ function content() {
   if (page === 7)
     return (
       "<section>" +
-      heading("Study preferences", "Navigation stays in English.") +
-      "<label>Study language (Gemini output and demo prompts)" +
+      heading(
+        t("Study preferences"),
+        tr(
+          "Personal notes and source quotations stay in their original language.",
+          "आपके निजी नोट्स और मूल अंश अपनी भाषा में ही रहेंगे।",
+        ),
+      ) +
+      "<label>" +
+      tr("Language", "भाषा") +
       select(
         "language",
         [
@@ -443,42 +622,62 @@ function content() {
         db.lang,
       ) +
       "</label>" +
-      btn("theme", "Switch theme", "sun") +
+      btn("theme", t("Switch theme"), "sun") +
       "</section><section>" +
-      heading("Privacy and storage", "Saved on this device") +
-      "<p>Notes, summaries and progress are saved in this browser. Flask processes study text and PDFs. In AI mode study requests also go to Google. Avoid sensitive material.</p>" +
-      btn("clear", "Clear local data", "trash-2") +
+      heading(t("Privacy and storage"), t("Saved on this device")) +
+      "<p>" +
+      tr(
+        "This browser stores notes, summaries, quiz scores and review passages. Our server extracts PDF text. In Gemini mode Google receives the selected text, recent questions and replies or practice topics for the requested task. Avoid private material.",
+        "नोट्स, सारांश, अंक और दोहराई के अंश इस ब्राउज़र में सहेजे जाते हैं। सर्वर पीडीएफ से पाठ निकालता है। Gemini मोड में चुना हुआ पाठ और काम के अनुसार हाल के सवाल-जवाब या अभ्यास के विषय Google को भेजे जाते हैं। निजी जानकारी न डालें।",
+      ) +
+      "</p>" +
+      btn("clear", t("Clear local data"), "trash-2") +
       "</section>"
     );
   if (page === 1)
     return (
       '<div class="flex">' +
       heading(
-        "Study library",
-        "Open a note to edit it or generate a summary.",
+        t("Study library"),
+        t("Open a note to edit it or generate a summary."),
       ) +
-      btn("add", "Add notes", "plus", "primary") +
+      btn("add", t("Add notes"), "plus", "primary") +
       "</div>" +
       notesList(true)
     );
-  if (!db.sets.length) return btn("add", "Add notes", "plus", "primary");
+  if (!db.sets.length) return btn("add", t("Add notes"), "plus", "primary");
   if (page === 5)
     return (
       "<section>" +
       heading(
-        "Quiz history",
+        t("Quiz history"),
         db.runs.length
-          ? "Recent attempts first · Each quiz counts equally"
-          : "Complete a quiz to see your scores and track what needs practice.",
+          ? t("Recent attempts first · Each quiz counts equally")
+          : t(
+              "Complete a quiz to see your scores and track what needs practice.",
+            ),
       ) +
       (db.runs.length
-        ? '<div class="metrics"><span>Average<strong>' +
+        ? '<div class="metrics"><span>' +
+          t("Average") +
+          "<strong>" +
           average(db.runs) +
-          "</strong></span><span>Latest<strong>" +
+          "</strong></span><span>" +
+          t("Latest") +
+          "<strong>" +
           db.runs.at(-1).score +
-          "%</strong></span><span>Attempts<strong>" +
+          "%</strong></span><span>" +
+          t("Attempts") +
+          "<strong>" +
           db.runs.length +
-          "</strong></span></div>"
+          "</strong></span></div>" +
+          comparison(db.runs) +
+          "<small>" +
+          tr(
+            "Score = correct answers ÷ questions × 100, rounded. Average includes retries equally, even when shorter. Different quizzes can vary in difficulty.",
+            "अंक = सही उत्तर ÷ कुल प्रश्न × 100, निकटतम पूर्णांक तक। औसत में छोटे अभ्यास भी बराबर गिने जाते हैं। कठिनाई अलग हो सकती है।",
+          ) +
+          "</small>"
         : "") +
       db.runs
         .slice()
@@ -486,42 +685,53 @@ function content() {
         .map(
           (r) =>
             "<p>" +
-            esc(r.title) +
+            esc(db.sets.find((s) => s.id === r.id)?.title || r.title) +
             " · " +
             esc(r.date) +
             " · " +
             r.score +
             "% · " +
             r.topics.length +
-            ' Q</p><progress aria-label="Quiz score" value="' +
+            tr(" questions", " प्रश्न") +
+            '</p><progress aria-label="' +
+            t("Quiz score") +
+            '" value="' +
             r.score +
             '" max="100"></progress>',
         )
         .join("") +
       '<div class="flex">' +
-      btn("p3", "Take a quiz", "brain", "primary") +
-      btn("p6", "Review missed topics", "target") +
+      btn("p3", t("Take a quiz"), "brain", "primary") +
+      btn("p6", t("Review missed topics"), "target") +
       "</div>" +
       "</section>"
     );
   if (page === 6)
     return db.sets.some((s) => weak(s).length)
-      ? db.sets
-          .filter((s) => weak(s).length)
-          .map(review)
-          .join("")
+      ? heading(
+          tr("Your study plan", "आपकी अध्ययन योजना"),
+          tr(
+            "Review by note, then practice up to ten topics per round.",
+            "हर नोट के विषय दोहराएँ और एक बार में दस तक विषयों का अभ्यास करें।",
+          ),
+        ) +
+          db.sets
+            .filter((s) => weak(s).length)
+            .map(review)
+            .join("")
       : "<section>" +
           heading(
-            "No missed topics",
+            t("No missed topics"),
             db.runs.length
-              ? "Your review list is clear. Try a harder quiz next."
-              : "Take a quiz to build a personal review list.",
+              ? t("Your review list is clear. Try a harder quiz next.")
+              : t("Take a quiz to build a personal review list."),
           ) +
-          btn("p3", "Generate quiz", "brain", "primary") +
+          btn("p3", t("Generate quiz"), "brain", "primary") +
           "</section>";
   return tool();
 }
 function render() {
+  document.documentElement.lang = hindi() ? "hi" : "en";
   pages[2] = ai ? "AI Summary" : "Summary";
   pages[4] = ai ? "AI Assistant" : "Note Search";
   document.body.classList.toggle("dark", !!db.dark);
@@ -531,49 +741,63 @@ function render() {
     "</span>StudySpark <b>AI</b></div>" +
     pages
       .map(
-        (t, i) =>
+        (name, i) =>
           (i === 0
-            ? "<small>Workspace</small>"
+            ? "<small>" + t("Workspace") + "</small>"
             : i === 5
-              ? "<small>Progress</small>"
-              : "") + btn("p" + i, t, icons[i], page === i ? "active" : ""),
+              ? "<small>" + t("Progress") + "</small>"
+              : "") +
+          btn("p" + i, t(name), icons[i], page === i ? "active" : ""),
       )
       .join("");
   $("header").innerHTML =
     btn("menu", "", "menu") +
     "<h2>" +
-    pages[page] +
+    t(pages[page]) +
     '</h2><div class="grow"></div>' +
-    btn("p7", ai ? "Gemini AI" : "Demo mode", "sparkles", "badge") +
+    btn("p7", ai ? "Gemini AI" : t("Demo mode"), "sparkles", "badge") +
     btn("theme", "", db.dark ? "sun" : "moon") +
-    btn("p7", db.lang === "English" ? "EN" : "हि", "globe");
-  $("[data-do=menu]").ariaLabel = "Menu";
+    btn("switch", tr("हिंदी", "EN"), "globe");
+  $("[data-do=switch]").ariaLabel = tr("Switch to Hindi", "अंग्रेज़ी चुनें");
+  $("[data-do=menu]").ariaLabel = t("Menu");
   $("[data-do=menu]").setAttribute(
     "aria-expanded",
     String(document.body.classList.contains("menu")),
   );
-  $("header [data-do=theme]").ariaLabel = "Theme";
+  $("header [data-do=theme]").ariaLabel = t("Theme");
   $("#view").innerHTML = content();
   $("#view").classList.toggle("workspace", page !== 0);
   $("aside .active").setAttribute("aria-current", "page");
   lucide.createIcons();
 }
 function editor(s) {
+  imported = s?.pdfPages;
   const d = $("dialog");
   d.innerHTML =
     '<div class="flex"><h2>' +
-    (s ? "Study notes" : "Add notes") +
+    t(s ? "Study notes" : "Add notes") +
     "</h2>" +
-    btn("close", "Close", "x") +
-    '</div><input id="title" maxlength="90" aria-label="Title" placeholder="Note title" value="' +
+    btn("close", t("Close"), "x") +
+    '</div><input id="title" maxlength="90" aria-label="' +
+    t("Title") +
+    '" placeholder="' +
+    t("Note title") +
+    '" value="' +
     esc(s?.title || "") +
-    '"><label>Import a PDF · up to 5 MB, 40 pages<input id="file" type="file" accept=".pdf"></label><textarea id="notes" aria-label="Notes" maxlength="30000" placeholder="Paste at least 30 characters…">' +
+    '"><label class="upload">' +
+    icon("upload") +
+    t("Import a PDF · up to 5 MB, 40 pages") +
+    '<input id="file" type="file" accept=".pdf"></label><textarea id="notes" aria-label="' +
+    t("Notes") +
+    '" maxlength="30000" placeholder="' +
+    t("Paste at least 30 characters…") +
+    '">' +
     esc(s?.notes || "") +
     '</textarea><div class="flex">' +
-    btn("save", "Save notes", "check", "primary") +
+    btn("save", t("Save notes"), "check", "primary") +
     (s
-      ? btn("summarize", "Summarize", "sparkles") +
-        btn("remove", "Delete", "trash")
+      ? btn("summarize", t("Summarize"), "sparkles") +
+        btn("remove", t("Delete"), "trash")
       : "") +
     "</div>";
   d.dataset.id = s?.id ?? "";
@@ -583,9 +807,42 @@ function editor(s) {
 }
 const dialog = $("dialog");
 dialog.onclose = () => document.body.append($("#toast"));
+function cancelRequest() {
+  pending?.abort();
+  pending = null;
+  document.body.classList.remove("busy");
+  $("#working").hidden = true;
+  $("#view").removeAttribute("aria-busy");
+  dialog.inert = false;
+  document.querySelectorAll("[data-wait]").forEach((b) => {
+    b.disabled = false;
+    delete b.dataset.wait;
+  });
+}
+function changeLanguage(lang) {
+  $("#toast").hidden = true;
+  cancelRequest();
+  reset();
+  db.lang = lang;
+  localizeSamples();
+  save();
+  render();
+}
 async function api(path, data) {
   const file = data instanceof FormData;
-  dialog.open ? (dialog.inert = true) : ($("main").inert = true);
+  const controller = new AbortController();
+  pending = controller;
+  dialog.inert = file;
+  $("#working").hidden = false;
+  $("#working").textContent = tr(
+    "Preparing your study material…",
+    "अध्ययन सामग्री तैयार हो रही है…",
+  );
+  $("#view").setAttribute("aria-busy", "true");
+  document.querySelectorAll("#view button, #question").forEach((b) => {
+    b.disabled = true;
+    b.dataset.wait = "1";
+  });
   document.body.classList.add("busy");
   try {
     let r = await fetch("/" + path, {
@@ -595,16 +852,39 @@ async function api(path, data) {
         ...(file ? {} : { "Content-Type": "application/json" }),
       },
       body: file ? data : JSON.stringify(data),
-      signal: AbortSignal.timeout(55000),
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(55000)]),
     });
     let result = await r.json().catch(() => {
       throw Error("Server unavailable. Try again shortly.");
     });
+    if (controller !== pending) throw new DOMException("", "AbortError");
     if (!r.ok) throw Error(result.error);
     return result;
+  } catch (err) {
+    if (controller !== pending) throw new DOMException("", "AbortError");
+    if (err.name === "TimeoutError")
+      throw Error(
+        tr(
+          "Request timed out. Try shorter notes.",
+          "समय समाप्त हो गया। छोटे नोट्स आज़माएँ।",
+        ),
+      );
+    if (err instanceof TypeError)
+      throw Error(
+        tr(
+          "Connection lost. Reconnect and try again.",
+          "कनेक्शन टूट गया। इंटरनेट जाँचकर फिर प्रयास करें।",
+        ),
+      );
+    if (hindi() && !translations[err.message])
+      throw Error(
+        err.message.startsWith("Demo can")
+          ? t("Add more detail or request fewer questions.")
+          : t("Server unavailable. Try again shortly."),
+      );
+    throw err;
   } finally {
-    document.body.classList.remove("busy");
-    dialog.inert = $("main").inert = false;
+    if (controller === pending) cancelRequest();
   }
 }
 function reset() {
@@ -613,7 +893,9 @@ function reset() {
   chat = [];
 }
 async function act(id) {
-  if (!id || document.body.classList.contains("busy")) return;
+  if (!id) return;
+  if (id === "switch") return changeLanguage(tr("Hindi", "English"));
+  if (pending && !/^p\d$/.test(id) && id !== "menu" && id !== "theme") return;
   if (id === "menu") {
     const opened = document.body.classList.toggle("menu");
     $("[data-do=menu]").setAttribute("aria-expanded", String(opened));
@@ -630,6 +912,7 @@ async function act(id) {
     return;
   }
   if (/^p\d/.test(id)) {
+    cancelRequest();
     page = +id[1];
     reset();
     window.scrollTo(0, 0);
@@ -643,21 +926,21 @@ async function act(id) {
   }
   if (id === "close") return dialog.close();
   if (id === "remove") {
-    if (!confirm("Delete these notes and their quiz history?")) return;
+    if (!confirm(t("Delete these notes and their quiz history?"))) return;
     db.sets = db.sets.filter((s) => s.id != dialog.dataset.id);
     db.runs = db.runs.filter((r) => r.id != dialog.dataset.id);
     set = db.sets[0];
     dialog.close();
     reset();
   }
-  if (id === "clear" && confirm("Erase all saved notes and progress?")) {
+  if (id === "clear" && confirm(t("Erase all saved notes and progress?"))) {
     localStorage.removeItem("spark");
     location.reload();
     return;
   }
   if (["save", "summarize"].includes(id)) {
     let notes = $("#notes").value.trim(),
-      title = $("#title").value.trim() || "Untitled notes";
+      title = $("#title").value.trim() || t("Untitled notes");
     if (notes.length < 30 || notes.length > 30000)
       return warn("Use 30 to 30,000 characters.");
     let old = db.sets.find((s) => String(s.id) === dialog.dataset.id);
@@ -666,7 +949,9 @@ async function act(id) {
       old.notes !== notes &&
       db.runs.some((r) => r.id === old.id) &&
       !confirm(
-        "Replacing the text will reset quiz history for this note. Continue?",
+        t(
+          "Replacing the text will reset quiz history for this note. Continue?",
+        ),
       )
     )
       return;
@@ -679,6 +964,7 @@ async function act(id) {
             title,
             date: new Date().toLocaleDateString(),
           };
+    if (imported?.join("\n\n").trim() === notes) set.pdfPages = imported;
     if (old && old.id !== set.id)
       db.runs = db.runs.filter((r) => r.id !== old.id);
     db.sets = [set, ...db.sets.filter((s) => s !== old)];
@@ -687,6 +973,7 @@ async function act(id) {
     page = 2;
     save();
     render();
+    warn(tr("Notes saved", "नोट्स सहेजे गए"));
     if (id === "summarize") id = "summary";
   }
   if (id.startsWith("practice")) {
@@ -695,11 +982,18 @@ async function act(id) {
   }
   const study = (task, extra = {}) =>
     api("study/" + task, { notes: set.notes, lang: db.lang, ...extra });
-  if (id === "summary")
-    set.summary = {
-      ...(await study("summary")),
-      mode: ai ? "Gemini · " + db.lang : "Demo · excerpts",
-    };
+  if (id === "summary") {
+    const target = set,
+      key = cacheKey(),
+      notes = set.notes;
+    const result = await study("summary");
+    if (target !== set || key !== cacheKey() || notes !== set.notes) return;
+    result.mode = ai
+      ? tr("Gemini · English", "Gemini · हिंदी")
+      : tr("Demo · excerpts", "डेमो · मूल अंश");
+    target.summaries ??= {};
+    target.summaries[key] = { notes, result };
+  }
   if (id === "ask") {
     let q = $("#question").value.trim();
     if (!q) return warn("Enter a question or keyword first.");
@@ -740,6 +1034,7 @@ async function act(id) {
         title: set.title,
         date: new Date().toLocaleDateString(),
         topics,
+        explanations: quiz.map((q) => q.explanation),
         sources: quiz.map((q) => q.source || q.explanation),
         score: Math.round(
           (100 * topics.filter((x) => !x[1]).length) / topics.length,
@@ -771,7 +1066,9 @@ document.onclick = (e) => {
   let b = e.target.closest("button");
   if (b) {
     e.preventDefault();
-    act(b.dataset.do).catch((e) => warn(e.message));
+    act(b.dataset.do).catch((e) => {
+      if (e.name !== "AbortError") warn(e.message);
+    });
   } else closeMenu();
 };
 dialog.oncancel = (e) => {
@@ -779,7 +1076,9 @@ dialog.oncancel = (e) => {
 };
 document.onsubmit = (e) => {
   e.preventDefault();
-  act("ask").catch((e) => warn(e.message));
+  act("ask").catch((e) => {
+    if (e.name !== "AbortError") warn(e.message);
+  });
 };
 document.onchange = async (e) => {
   let { id, value, files } = e.target;
@@ -791,17 +1090,17 @@ document.onchange = async (e) => {
     try {
       let r = await api("pdf", fd);
       $("#notes").value = r.notes;
+      imported = r.pages;
       $("#title").value = f.name.slice(0, -4).slice(0, 90);
     } catch (err) {
       warn(err.message);
     }
   }
   if (id === "language") {
-    db.lang = value;
-    save();
-    render();
+    changeLanguage(value);
   }
   if (id === "material") {
+    cancelRequest();
     set = db.sets.find((s) => s.id == value);
     reset();
     render();

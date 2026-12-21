@@ -71,6 +71,45 @@ class Tests(unittest.TestCase):
             else:
                 self.assertEqual(r.status_code, 422)
 
+    def test_boundaries_and_scripts(self):
+        for text in ("", "short", " " * 32, "a" * 30001):
+            self.assertEqual(self.post("summary", notes=text).status_code, 400)
+        self.assertEqual(self.post("summary", notes="a" * 30000).status_code, 200)
+        hindi = "जलवाष्प ठंडी होने पर पानी की बूंदों में बदल जाती है। सूर्य की गर्मी से वाष्पीकरण होता है।"
+        self.assertIn(
+            "जलवाष्प", self.post("summary", notes=hindi, lang="Hindi").json["summary"]
+        )
+        self.assertIn(
+            "सूर्य",
+            self.post("chat", notes=hindi, lang="Hindi", history=["सूर्य"]).json[
+                "answer"
+            ],
+        )
+
+    def test_image_and_wrong_file(self):
+        from PIL import Image
+
+        stream = io.BytesIO()
+        pdf = Canvas(stream)
+        pdf.drawInlineImage(Image.new("RGB", (16, 16), "blue"), 1, 1)
+        pdf.save()
+        for name, status in (("scan.pdf", 422), ("wrong.txt", 400)):
+            response = self.client.post(
+                "/pdf",
+                data={"file": (io.BytesIO(stream.getvalue()), name)},
+                headers=headers,
+            )
+            self.assertEqual(response.status_code, status)
+
+    def test_duplicate_choices_and_questions(self):
+        data = self.post("quiz", count=2).json
+        a, b = data["questions"]
+        b["options"][1] = " " + b["options"][0].upper() + " "
+        self.assertFalse(app.valid(data, "quiz", 2))
+        b["options"] = a["options"]
+        b["question"] = a["question"].upper() + "?"
+        self.assertFalse(app.valid(data, "quiz", 2))
+
     def test_source_validation(self):
         data = self.post("quiz", count=2).json
         topics = [q["topic"] for q in data["questions"]]

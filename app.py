@@ -47,7 +47,10 @@ def home():
 
 @app.get("/health")
 def health():
-    return {"ai": bool(KEY)}
+    return {
+        "ai": bool(KEY),
+        "revision": os.environ.get("RENDER_GIT_COMMIT", "local")[:12],
+    }
 
 
 @app.before_request
@@ -89,10 +92,11 @@ def pdf():
             422,
             "Use an unlocked, readable PDF with up to 40 pages and 30,000 characters.",
         )
-    notes = result.stdout.decode().strip()
+    pages = json.loads(result.stdout)
+    notes = "\n\n".join(pages).strip()
     if not notes:
         abort(422, "No selectable text found. Try a text PDF or paste your notes.")
-    return {"notes": notes}
+    return {"notes": notes, "pages": pages}
 
 
 def words(line):
@@ -178,6 +182,9 @@ def demo(notes, action, hi, count, level, focus, history):
 
 
 def valid(data, action, count):
+    def canonical(s):
+        return " ".join(s.casefold().split()).strip(" .?!।")
+
     def string(s):
         return isinstance(s, str) and 0 < len(s.strip()) <= 5000
 
@@ -200,12 +207,13 @@ def valid(data, action, count):
             isinstance(q, dict)
             and all(string(q.get(k)) for k in ("topic", "question", "explanation"))
             and group(q.get("options"))
-            and len(q["options"]) == len(set(q["options"])) == 4
+            and len(q["options"]) == len(set(map(canonical, q["options"]))) == 4
+            and all(map(canonical, q["options"]))
             and type(q.get("correct")) is int
             and 0 <= q["correct"] < 4
             for q in qs
         )
-        and len({q["question"] for q in qs}) == count
+        and len({canonical(q["question"]) for q in qs}) == count
     )
 
 
@@ -335,14 +343,23 @@ def study(action):
         abort(400, "Check your study settings or question.")
     if not KEY:
         return demo(notes, action, lang == "Hindi", count, level, focus, history)
+    difficulty = {
+        "Easy": "Ask direct single-fact recall.",
+        "Medium": "Test relationships or distinctions with plausible distractors.",
+        "Hard": "Use comparisons or applications combining facts only when justified by the text.",
+    }
+    if action == "quiz" and len(notes.split()) < count * 3:
+        abort(400, "Add more detail or request fewer questions.")
     prompt = {
         "summary": "Write {summary:string, concepts:string[] of terms with definitions, revision:string[] of key takeaways}. Only state explicit facts. Do not infer goals, causes, outcomes or other background.",
-        "chat": "Answer the last student question simply using prior questions for context. If unsupported return {answer:null,source:null}. Otherwise return {answer:string,source:string}.",
-        "quiz": f"Write {count} unique {level} MCQs prioritizing focus topics. "
+        "chat": "Answer the last student question in a short complete sentence, using prior questions only for context. If unsupported return {answer:null,source:null}. Otherwise return {answer:string,source:string}. Use the shortest complete supporting sentence from the notes.",
+        "quiz": f"Write {count} unique {level} MCQs prioritizing focus topics. {difficulty[level]} "
+        "Use distinct concepts, one unambiguous answer each. Check the zero-based correct index and explain why the chosen answer follows from the exact quotation. No all/none options. "
         + "If focus is supplied reuse those exact topic names once each. Format {questions:[{question:string,options:four distinct strings,correct:zero-based integer,topic:short stable concept name,explanation:string citing notes}]}.",
     }
     data = generate(
-        f"Respond in {lang}. "
+        f"Respond in {lang} throughout, except literal quotes, proper names and supplied focus labels. "
+        "Preserve numbers, dates, units and qualifiers. Never add facts. Use numerals for quantities. When discussing photosynthesis, describe energy conversion accurately, never creation of energy. "
         + prompt[action]
         + " Include a source field in each question object or at the top level for chat and summary. It must be one exact, contiguous supporting quotation from notes, 8 to 1200 characters. Never translate the quotation. Use null only for unsupported chat.",
         dict(notes=notes, questions=history, focus=focus, action=action, count=count),
@@ -360,6 +377,20 @@ def study(action):
             502,
             "Could not verify the response format or its quotes against your notes. Try more context or fewer questions.",
         )
+    texts = (
+        [data["summary"], *data["revision"]]
+        if action == "summary"
+        else (
+            [q["question"] + " " + q["explanation"] for q in data["questions"]]
+            if action == "quiz"
+            else ([data["answer"]] if len(data["answer"].split()) > 3 else [])
+        )
+    )
+    for line in texts:
+        if (lang == "Hindi" and not re.search(r"[\u0900-\u097F]", line)) or (
+            lang == "English" and not re.search("[a-zA-Z]", line)
+        ):
+            abort(502, "Unexpected response language. Please retry.")
     return data
 
 

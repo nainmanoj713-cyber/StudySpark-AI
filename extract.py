@@ -1,4 +1,5 @@
 import io
+import json
 import sys
 
 if sys.platform == "linux":
@@ -11,9 +12,9 @@ from pypdf import PdfReader
 reader = PdfReader(io.BytesIO(sys.stdin.buffer.read()))
 if reader.is_encrypted or len(reader.pages) > 40:
     sys.exit(1)
-text = ""
+pages = []
 for page in reader.pages:
-    text += page.extract_text() + "\n"
-    if len(text.strip()) > 30000:
+    pages.append(page.extract_text().replace("\r\n", "\n").replace("\r", "\n").strip())
+    if len("\n\n".join(pages).strip()) > 30000:
         sys.exit(1)
-sys.stdout.buffer.write(text.encode())
+sys.stdout.buffer.write(json.dumps(pages).encode())

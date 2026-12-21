@@ -23,7 +23,15 @@ Open http://127.0.0.1:5050 and try the photosynthesis sample. On macOS or Linux 
 1. Create a key in [Google AI Studio](https://aistudio.google.com/apikey). Use a dedicated project with restricted quota and no billing if you want to avoid charges. Check model availability in your region.
 2. If .env does not exist run `Copy-Item .env.example .env`. Open .env locally and place the key after GEMINI_API_KEY=. Save privately. Never put it in chat, frontend code or Git.
 3. Restart Flask. The Gemini AI badge indicates a configured key. Verify it by generating a summary, asking an unsupported question and trying a quiz. Invalid keys return an error. The server calls [Gemini 3.1 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite) over HTTPS with structured JSON output. GEMINI_MODEL overrides the default.
-4. Select English or Hindi in Settings for generated content. Navigation stays in English.
+4. Use the language button in the header or Settings. The interface and untouched sample texts switch between English and Hindi. Personal notes, edits and evidence remain verbatim. Each note caches separate study guides by language and provider, checked against its exact text. A cache miss requires explicit generation. Older unversioned results are retained but not displayed.
+
+## Try the learning workflow
+
+Upload [Kesar.pdf](Kesar.pdf), a two-page fictional garden record, and save. Generate a guide, switch languages and generate a second guide. Switch back to see the cached result. In AI Assistant ask when water levels were measured. Open the original quote on page 2. Try a question about the budget, which the record omits.
+
+Take five questions. Smart Revision ranks currently missed topics within each note by the number of attempts in which they were missed. It uses the latest attempt covering each topic to decide whether it still needs practice. A retry covers up to ten outstanding labels. If a label appears twice in a single attempt, either miss keeps it active. Topic names come from the generator and synonyms can split the history. Short retries carry the same weight as other attempts in the mean of rounded scores. A difference between attempts describes performance on those questions only.
+
+PDF page references use the physical page order from PyPDF. A quote must match exactly one page after whitespace normalization. Repeated or cross-page quotes, pasted text and edited PDF text can have no page label. The text extractor cannot read scans. Always compare AI explanations against the original.
 
 Without a key, demo mode selects source sentences, creates fill-in-the-blank questions with distractors of varying length similarity and retrieves keyword matches. It does not translate or call Gemini. Use several distinct sentences. Difficulty and personalization are approximate. A repeated topic is cleared by a correct answer under the same topic name. AI output can be inaccurate and names can vary.
 
@@ -43,10 +51,12 @@ Import [this repository](https://github.com/nainmanoj713-cyber/StudySpark-AI) as
 .venv\Scripts\python -m pip install -r requirements-dev.txt
 .venv\Scripts\python -m unittest -v
 .venv\Scripts\python browser_test.py
+.venv\Scripts\python -X utf8 audit_test.py
+.venv\Scripts\python -X utf8 kesar_test.py
 ```
 
 The browser test uses installed Chrome, an isolated local server and synthetic material. It refreshes the demo screenshots before testing simulated AI responses. Gemini unit tests mock HTTP responses. See [Devpost draft and demo script](DEVPOST.md) and [project status](STATUS.md).
 
-For an opt-in live evaluation with free quota available run `.venv\Scripts\python -X utf8 live_check.py`. This sends up to eight requests based on a synthetic PDF. Check the printed answers and explanations against the source in both languages. Quote matching verifies text presence only. The model can still misinterpret that text.
+The audit covers local storage migration, cancellation, offline behavior and six viewport widths. The Kesar test regenerates the synthetic PDF and uses controlled replies by default. Run `.venv\Scripts\python -X utf8 kesar_test.py --live` only with available free quota. This targets the public service with up to 18 model calls and records production screenshots. The separate `live_check.py` uses eight calls through local Flask. Review the printed answers against their sources. A matching quote cannot prove that the answer is correct.
 
 Lucide and Plus Jakarta Sans are bundled with their licenses in static/. The book illustration is original SVG.
