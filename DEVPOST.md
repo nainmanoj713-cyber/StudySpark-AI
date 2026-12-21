@@ -32,6 +32,8 @@ Switching languages used to leave the previous guide on screen. Existing users a
 
 The two-page Kesar example makes the source checks easy to inspect. It includes two fruit counts, a named project leader and a weekly measurement schedule. The budget is intentionally absent. An answer about the budget should acknowledge the gap.
 
+On the public site, six factual questions and one unsupported question were checked in both languages. All 14 expected outcomes were observed, with one timeout requiring a retry on the final build. A deliberately missed start date became the only item on the study plan. The next question tested that date in different words. These were controlled software checks using fictional material.
+
 ## What I learned
 
 A correct-looking quotation is only part of the check. A student still needs to see whether the explanation follows from that passage. I also learned to display question counts next to scores. A correct one-question retry is useful feedback, but it cannot establish improvement across an entire subject.

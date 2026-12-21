@@ -18,7 +18,15 @@
 - The Chrome audit tested migration, edits, personal notes, refresh, network failure, disabled submission and two delayed responses after switching language or document. It checked eight views at 320, 375, 390, 768, 1024 and 1440 CSS pixels. No horizontal document overflow was detected. These are browser viewport tests, not physical-device or assistive-technology certification.
 - The Kesar browser test uses synthetic controlled responses locally. Its live variant uses real Gemini responses. It deliberately chooses the returned correct index on four questions and a different index on one to test scoring. The responses need separate human-readable review.
 
-## Public release ee4302b
+## Verified application release 781decf
+
+Render and the public health endpoint reported revision 781decf74afb with Gemini enabled. Git's remote branch matched the full application commit 781decf74afb119cc2c719cc3905a080409d3da4. A clean browser checked the same eight views in English and Hindi at all six requested widths. The app, repository, README, STATUS, DEVPOST, Kesar PDF and screenshot directory returned HTTP 200.
+
+The second production run verified both summaries, language-specific cache reuse, a date, mango count, leader, per-tank capacity and Friday quiz, the one-item plan, a differently phrased retry and scores after refresh. The Hindi guide used Hindi terms for the tree types, units and project leader. The assistant answered 13 of 14 checks as expected on the first attempt. The final Hindi capacity request returned HTTP 504. A new session reimported the same PDF, retried that one request and got HTTP 200 with 250 लीटर and the English quote on page 2. All 14 expected outcomes below were thus observed, with one retry. These tests do not guarantee future responses.
+
+[English](screenshots/kesar-English.png) · [Hindi](screenshots/kesar-Hindi.png) · [Page 2 evidence](screenshots/kesar-capacity-hi.png) · [Review plan](screenshots/kesar-plan.png) · [Analytics](screenshots/kesar-progress.png)
+
+## Earlier public release ee4302b
 
 The existing Render Free service reported ee4302bdbacb. A fresh Chrome profile imported the two-page PDF and generated guides in both languages. Switching back recovered each guide. The first Hindi overview retained some English nouns and the first retry repeated the question. Follow-up changes give explicit Devanagari instructions and supply the missed question for rephrasing.
 
