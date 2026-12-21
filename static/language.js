@@ -118,6 +118,7 @@ Enter a question or keyword first.|पहले कोई सवाल या �
 Browser storage full. Changes will last only this session.|ब्राउज़र में जगह नहीं है। बदलाव केवल इस सत्र में रहेंगे।
 Use 30 to 30,000 characters.|30 से 30,000 अक्षर लिखें।
 Choose a PDF up to 5 MB.|अधिकतम 5 एमबी की पीडीएफ चुनें।
+Browser storage unavailable. Existing data was left untouched. Changes are temporary.|ब्राउज़र में सहेजना संभव नहीं है। पुराना डेटा सुरक्षित है। बदलाव अस्थायी हैं।
 Server unavailable. Try again shortly.|सर्वर उपलब्ध नहीं है। थोड़ी देर बाद फिर कोशिश करें।
 Unable to reach StudySpark. Reload to retry.|StudySpark से संपर्क नहीं हो सका। पेज फिर से लोड करें।
 Invalid PDF header.|यह मान्य पीडीएफ नहीं है।

@@ -129,4 +129,10 @@ with sync_playwright() as pw:
       return weak(s).join()==="Lemon trees" && topicKey("C++")!==topicKey("C") && topicKey("mW")!==topicKey("MW");
     }""")
     print("PASS distinct concepts, variants, note isolation and retry")
+    p.evaluate("localStorage.spark='broken-test-value'")
+    p.reload()
+    p.wait_for_selector(".hero")
+    click("switch")
+    assert p.evaluate("localStorage.spark") == "broken-test-value"
+    print("PASS unreadable local history left untouched")
     b.close()

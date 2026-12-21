@@ -84,14 +84,14 @@ Path("Kesar.pdf").write_bytes(pdf.getvalue())
 def fixture(instruction, payload):
     hi = int("Respond in Hindi" in instruction)
     if payload["action"] == "summary":
+
+        def item(source, translation):
+            return dict(source=source, text=translation if hi else source)
+
         return dict(
-            summary=[
-                "Mira led the project with 37 mango trees and 14 lemon trees.",
-                "मीरा के नेतृत्व में आम के 37 और नींबू के 14 पेड़ लगाए गए।",
-            ][hi],
-            source=pages[0][1],
-            concepts=[["Water storage", "जल भंडारण"][hi]],
-            revision=[["Weekly checks", "साप्ताहिक जाँच"][hi]],
+            overview=item(pages[0][2], "परियोजना की प्रमुख मीरा थीं।"),
+            concepts=[item(pages[0][1], "टीम ने 37 आम और 14 नींबू के पेड़ लगाए।")],
+            revision=[item(pages[1][2], "छात्रों ने हर शुक्रवार जल स्तर मापा।")],
         )
     if payload["action"] == "chat":
         for f in facts:
@@ -121,19 +121,35 @@ def fixture(instruction, payload):
 
 url = "https://studyspark-ai-y5dl.onrender.com/"
 if not LIVE:
-    app.KEY = "fixture"
-    app.generate = fixture
+    if "--gemini" in sys.argv:
+        assert app.KEY
+    else:
+        app.KEY = "fixture"
+        app.generate = fixture
     server = make_server("127.0.0.1", 0, app.app, threaded=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}/"
 
 with sync_playwright() as pw:
+    real = LIVE or "--gemini" in sys.argv
     b = pw.chromium.launch(channel="chrome")
     for width in [int(v) for v in sys.argv if v.isdigit()] or [1440, 320, 390, 768]:
         if not LIVE:
             app.calls.clear()
         print("Width", width, flush=True)
         p = b.new_page(viewport=dict(width=width, height=1000), device_scale_factor=1.5)
+        if "--slow" in sys.argv:
+            cdp = p.context.new_cdp_session(p)
+            cdp.send("Network.enable")
+            cdp.send(
+                "Network.emulateNetworkConditions",
+                dict(
+                    offline=False,
+                    latency=350,
+                    downloadThroughput=95000,
+                    uploadThroughput=40000,
+                ),
+            )
         p.set_default_timeout(15000)
         errors = []
         p.on("pageerror", lambda e: errors.append(str(e)))
@@ -158,7 +174,7 @@ with sync_playwright() as pw:
                 )
 
         def perform(action, retry_timeout=True):
-            if LIVE and action != "add":
+            if real and action != "add":
                 time.sleep(6)
             with p.expect_response(
                 lambda r: r.request.method == "POST", timeout=65000
@@ -169,7 +185,12 @@ with sync_playwright() as pw:
                     click(action)
             r = resp.value
             data = r.json()
-            if LIVE and r.status == 504 and retry_timeout:
+            if (
+                real
+                and r.status == 504
+                and retry_timeout
+                and not r.headers.get("retry-after")
+            ):
                 print("504 retry", action, flush=True)
                 p.wait_for_selector("body:not(.busy)")
                 return perform(action, False)
@@ -201,7 +222,7 @@ with sync_playwright() as pw:
             assert not p.locator("#view li").count()
             a = perform("summary")
             summaries.append(a["summary"])
-            print(lang, a["summary"], flush=True)
+            print(lang, a, flush=True)
             assert (
                 ("आ" in a["summary"] or re.search("[ऀ-ॿ]", a["summary"]))
                 if lang == "Hindi"
@@ -265,7 +286,7 @@ with sync_playwright() as pw:
         click("switch")
         print("Score, plan, retry and refresh passed", flush=True)
         click("p4")
-        for idx in ([0, 6, 3] if LIVE else [0, 6, 3, 1, 2, 4, 5]):
+        for idx in ([0, 6, 3] if real else [0, 6, 3, 1, 2, 4, 5]):
             f = facts[idx]
             for hi in [0, 1]:
                 p.fill("#question", f[hi])
@@ -289,6 +310,6 @@ with sync_playwright() as pw:
                     shot("unknown-hi" if hi else "unknown")
                 click("switch")
         assert not errors, errors
-        print("PASS", "Live Gemini" if LIVE else "Local fixtures", flush=True)
+        print("PASS", "Live Gemini" if real else "Local fixtures", flush=True)
         p.close()
     b.close()

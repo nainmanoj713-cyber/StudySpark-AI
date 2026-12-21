@@ -1,6 +1,6 @@
 """Opt-in live smoke test. Uses eight Gemini calls and no personal data."""
 
-import io
+import io, time
 import re
 import sys
 
@@ -12,6 +12,16 @@ if not app.KEY:
     sys.exit("Skipped. Configure GEMINI_API_KEY privately in .env first.")
 
 client = app.app.test_client()
+provider_post = app.requests.post
+
+
+def logged_post(*args, **kwargs):
+    result = provider_post(*args, **kwargs)
+    print("Provider HTTP", result.status_code, flush=True)
+    return result
+
+
+app.requests.post = logged_post
 headers = {"X-StudySpark": "1"}
 pdf = io.BytesIO()
 canvas = Canvas(pdf)
@@ -43,6 +53,7 @@ for lang, question, unknown in [
 ]:
 
     def ask(task, **extra):
+        time.sleep(4)
         response = client.post(
             "/study/" + task,
             headers=headers,
@@ -53,6 +64,9 @@ for lang, question, unknown in [
         return response.json
 
     summary = ask("summary")
+    print(lang, summary, flush=True)
+    if "--guides" in sys.argv:
+        continue
     answer = ask("chat", history=[question])
     assert re.search("17|१७", answer["answer"]) and "17" in answer["source"]
     assert "source" not in ask("chat", history=[unknown])

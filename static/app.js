@@ -5,7 +5,7 @@ const $ = (s) => document.querySelector(s),
       .replaceAll("<", "&lt;")
       .replaceAll(">", "&gt;")
       .replaceAll('"', "&quot;");
-const icon = (n) => '<i data-lucide="' + n + '"></i>',
+const icon = (n) => sparkIcons[n] || "",
   btn = (id, label, i = "", cls = "") =>
     '<button class="' +
     cls +
@@ -67,7 +67,7 @@ function localizeSamples() {
 }
 // A note owns its cache. Text edits create a new identity; localized editions
 // store their exact source text alongside the result to detect later changes.
-const cacheKey = () => db.lang + (ai ? ":gemini" : ":demo");
+const cacheKey = () => db.lang + (ai ? ":gemini-v2" : ":demo");
 function cached() {
   const entry = set.summaries?.[cacheKey()];
   return entry?.notes === set.notes ? entry.result : null;
@@ -92,14 +92,26 @@ const icons = [
   "target",
   "settings",
 ];
-let db = JSON.parse(localStorage.spark || "null") || {
+let storageBlocked = false;
+function loadHistory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("spark") || "null");
+    if (saved && (!Array.isArray(saved.sets) || !Array.isArray(saved.runs)))
+      throw Error();
+    return saved;
+  } catch {
+    storageBlocked = true;
+    return null;
+  }
+}
+let db = loadHistory() || {
     sets: structuredClone(legacy),
     runs: [],
     lang: "English",
   },
   page = 0,
   set = db.sets[0],
-  ai = false,
+  ai = document.documentElement.dataset.ai === "1",
   quiz = null,
   answers = [],
   chat = [],
@@ -109,6 +121,7 @@ let db = JSON.parse(localStorage.spark || "null") || {
 localizeSamples();
 const save = () => {
   try {
+    if (storageBlocked) throw Error();
     localStorage.spark = JSON.stringify(db);
   } catch {
     warn("Browser storage full. Changes will last only this session.");
@@ -131,9 +144,7 @@ function topicKey(label) {
     .normalize("NFC")
     .trim()
     .replace(/\s+/gu, " ")
-    .replace(/\b(?:[A-Z][a-z]{2,}|[A-Z]{4,})\b/g, (word) =>
-      word.toLowerCase(),
-    );
+    .replace(/\b(?:[A-Z][a-z]{2,}|[A-Z]{4,})\b/g, (word) => word.toLowerCase());
 }
 function weak(s) {
   const status = new Map();
@@ -485,7 +496,15 @@ function tool() {
                 "<h2>" +
                 [t("Key concepts"), t("Revision notes")][i] +
                 "</h2><ul>" +
-                a[k].map((x) => "<li>" + esc(x) + "</li>").join("") +
+                a[k]
+                  .map(
+                    (x, i) =>
+                      "<li>" +
+                      esc(x) +
+                      evidence(a.evidence?.[k]?.[i]) +
+                      "</li>",
+                  )
+                  .join("") +
                 "</ul>",
             )
             .join("") +
@@ -800,7 +819,6 @@ function render() {
   $("#view").innerHTML = content();
   $("#view").classList.toggle("workspace", page !== 0);
   $("aside .active").setAttribute("aria-current", "page");
-  lucide.createIcons();
 }
 function editor(s) {
   imported = s?.pdfPages;
@@ -835,10 +853,12 @@ function editor(s) {
   d.dataset.id = s?.id ?? "";
   d.append($("#toast"));
   d.showModal();
-  lucide.createIcons();
 }
 const dialog = $("dialog");
-dialog.onclose = () => document.body.append($("#toast"));
+dialog.onclose = () => {
+  if (pending && dialog.inert) cancelRequest();
+  document.body.append($("#toast"));
+};
 function cancelRequest() {
   pending?.abort();
   pending = null;
@@ -846,6 +866,7 @@ function cancelRequest() {
   $("#working").hidden = true;
   $("#view").removeAttribute("aria-busy");
   dialog.inert = false;
+  document.body.append($("#working"));
   document.querySelectorAll("[data-wait]").forEach((b) => {
     b.disabled = false;
     delete b.dataset.wait;
@@ -864,12 +885,19 @@ async function api(path, data) {
   const file = data instanceof FormData;
   const controller = new AbortController();
   pending = controller;
+  if (file) dialog.append($("#working"));
   dialog.inert = file;
   $("#working").hidden = false;
-  $("#working").textContent = tr(
-    "Preparing your study material…",
-    "अध्ययन सामग्री तैयार हो रही है…",
-  );
+  $("#working").textContent = file
+    ? tr("Reading PDF pages…", "पीडीएफ के पृष्ठ पढ़ रहे हैं…")
+    : tr("Preparing your study material…", "अध्ययन सामग्री तैयार हो रही है…");
+  const slow = setTimeout(() => {
+    if (controller === pending)
+      $("#working").textContent = tr(
+        "Still working. Please wait before trying again.",
+        "अनुरोध जारी है। कृपया प्रतीक्षा करें।",
+      );
+  }, 9000);
   $("#view").setAttribute("aria-busy", "true");
   document.querySelectorAll("#view button, #question").forEach((b) => {
     b.disabled = true;
@@ -890,10 +918,25 @@ async function api(path, data) {
       throw Error("Server unavailable. Try again shortly.");
     });
     if (controller !== pending) throw new DOMException("", "AbortError");
-    if (!r.ok) throw Error(result.error);
+    if (!r.ok) {
+      const wait = Number(r.headers.get("Retry-After"));
+      if (wait > 0) {
+        const err = Error(
+          t(result.error) +
+            tr(
+              " Retry after " + wait + " seconds.",
+              " " + wait + " सेकंड बाद प्रयास करें।",
+            ),
+        );
+        err.localized = true;
+        throw err;
+      }
+      throw Error(result.error);
+    }
     return result;
   } catch (err) {
     if (controller !== pending) throw new DOMException("", "AbortError");
+    if (err.localized) throw err;
     if (err.name === "TimeoutError")
       throw Error(
         tr(
@@ -916,6 +959,7 @@ async function api(path, data) {
       );
     throw err;
   } finally {
+    clearTimeout(slow);
     if (controller === pending) cancelRequest();
   }
 }
@@ -940,7 +984,7 @@ async function act(id) {
     save();
     document.body.classList.toggle("dark", db.dark);
     $("header [data-do=theme]").innerHTML = icon(db.dark ? "sun" : "moon");
-    lucide.createIcons();
+
     return;
   }
   if (/^p\d/.test(id)) {
@@ -1135,6 +1179,7 @@ document.onchange = async (e) => {
   if (id === "file" && files[0]) {
     const f = files[0],
       fd = new FormData();
+    e.target.value = "";
     if (f.size > 5 * 1024 * 1024) return warn("Choose a PDF up to 5 MB.");
     fd.append("file", f);
     try {
@@ -1143,7 +1188,7 @@ document.onchange = async (e) => {
       imported = r.pages;
       $("#title").value = f.name.slice(0, -4).slice(0, 90);
     } catch (err) {
-      warn(err.message);
+      if (err.name !== "AbortError") warn(err.message);
     }
   }
   if (id === "language") {
@@ -1156,10 +1201,8 @@ document.onchange = async (e) => {
     render();
   }
 };
-fetch("/health")
-  .then((r) => r.json())
-  .then((r) => {
-    ai = r.ai;
-    render();
-  })
-  .catch(() => warn("Unable to reach StudySpark. Reload to retry."));
+render();
+if (storageBlocked)
+  warn(
+    "Browser storage unavailable. Existing data was left untouched. Changes are temporary.",
+  );

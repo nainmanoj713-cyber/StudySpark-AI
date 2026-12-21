@@ -1,6 +1,6 @@
 import unittest
 import io
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 import requests
 from reportlab.pdfgen.canvas import Canvas
 import app
@@ -12,6 +12,7 @@ headers = {"X-StudySpark": "1"}
 class Tests(unittest.TestCase):
     def setUp(self):
         app.calls.clear()
+        app.quota_until = 0
         self.client = app.app.test_client()
         key = patch.object(app, "KEY", "")
         key.start()
@@ -148,6 +149,7 @@ class Tests(unittest.TestCase):
             self.assertIn("Hindi", str(post.call_args.kwargs["json"]))
         r.status_code = 429
         self.assertEqual(self.post("summary").status_code, 429)
+        app.quota_until = 0
         post.side_effect = requests.Timeout()
         self.assertEqual(self.post("quiz").status_code, 504)
 
@@ -170,3 +172,81 @@ class Tests(unittest.TestCase):
         self.assertEqual(send("192.0.2.4").status_code, 429)
         clock.return_value += 61
         self.assertEqual(send("192.0.2.1").status_code, 200)
+
+    def test_evidence_and_measurements(self):
+        quote = "Students measured water levels every Friday."
+        source = quote + " Each tank held 250 litres."
+
+        def guide(x):
+            return dict(overview=x, concepts=[x], revision=[x])
+
+        bad = dict(source=quote, text="Students measured water usage.")
+        self.assertEqual(
+            app.checked_guide(guide(bad), source, "English")["summary"], quote
+        )
+        for text in ("पानी की खपत मापी गई।", "हर शुक्रवार 22 बार जल स्तर मापा।"):
+            self.assertIsNone(
+                app.checked_guide(guide(dict(source=quote, text=text)), source, "Hindi")
+            )
+        for text in ("टैंक में 25 लीटर थे।", "टैंक में 250 मिलीलीटर थे।"):
+            self.assertIsNone(
+                app.checked_guide(
+                    guide(dict(source="Each tank held 250 litres.", text=text)),
+                    source,
+                    "Hindi",
+                )
+            )
+        bad["source"] = "An invented sentence."
+        self.assertIsNone(app.checked_guide(guide(bad), source, "English"))
+
+    @patch.object(app, "KEY", "fixture")
+    @patch("app.generate")
+    def test_regenerate_once(self, generate):
+        fact = dict(
+            source="Plants absorb sunlight through chlorophyll.",
+            text="Plants absorb sunlight through chlorophyll.",
+        )
+        generate.side_effect = [
+            {},
+            dict(overview=fact, concepts=[fact], revision=[fact]),
+        ]
+        self.assertEqual(self.post("summary").status_code, 200)
+        self.assertEqual(generate.call_count, 2)
+
+    @patch.object(app, "KEY", "fixture")
+    @patch("app.time.sleep")
+    @patch("app.requests.post")
+    @patch.object(app, "MODEL", "gemini-3.1-flash-lite")
+    def test_transient_and_quota(self, post, sleep):
+        for status in (500, 502, 503, 504):
+            post.reset_mock()
+            sleep.reset_mock()
+            post.return_value = Mock(status_code=status, headers={})
+            self.assertEqual(self.post("summary").status_code, status)
+            self.assertEqual(post.call_count, 3)
+            self.assertEqual(
+                "3.5-flash-lite" in post.call_args_list[1].args[0], status == 503
+            )
+            self.assertEqual(sleep.call_count, 2)
+            self.assertGreater(
+                sleep.call_args_list[1].args[0], sleep.call_args_list[0].args[0]
+            )
+        for status in (503, 429):
+            post.reset_mock()
+            post.return_value = Mock(status_code=status, headers={"Retry-After": "90"})
+            res = self.post("summary")
+            self.assertEqual(res.status_code, status)
+            self.assertEqual(res.headers["Retry-After"], "90")
+            self.assertEqual(post.call_count, 1)
+        self.assertEqual(self.post("summary").status_code, 429)
+        self.assertEqual(post.call_count, 1)
+
+    def test_private_responses(self):
+        with patch.object(app, "KEY", "private-example"):
+            for path in ("/", "/health"):
+                res = self.client.get(path)
+                self.assertNotIn(b"private-example", res.data)
+                self.assertEqual(res.headers["Cache-Control"], "no-store")
+                self.assertIn("frame-ancestors", res.headers["Content-Security-Policy"])
+        with self.client.get("/static/style.css?v=1") as res:
+            self.assertIn("max-age", res.headers["Cache-Control"])

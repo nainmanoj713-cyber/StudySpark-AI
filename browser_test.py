@@ -169,13 +169,9 @@ with sync_playwright() as pw:
                     )
                 ]
             }
-        if "summary:string" in instruction:
-            return dict(
-                summary="Plants convert sunlight.",
-                concepts=["Energy"],
-                revision=["Light"],
-                source=source,
-            )
+        if payload["action"] == "summary":
+            fact = dict(source=source, text=source)
+            return dict(overview=fact, concepts=[fact], revision=[fact])
         return dict(answer="Sunlight", source=source)
 
     app.generate = mock_generate
@@ -189,12 +185,12 @@ with sync_playwright() as pw:
     assert "Plants use" in p.locator(".response blockquote").inner_text()
     click("p2")
     click("summary")
-    p.get_by_text("View source passage").click()
+    p.get_by_text("View source passage").first.click()
     click("p3")
     p.select_option("#count", "1")
     click("quiz")
     click("answer0")
-    p.get_by_text("View source passage").click()
+    p.get_by_text("View source passage").first.click()
     assert "100%" in p.inner_text("#view")
     assert not errors, errors
     print("Browser checks passed")
