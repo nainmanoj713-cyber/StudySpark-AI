@@ -1,5 +1,7 @@
 # StudySpark AI
 
+[Open the public app](https://studyspark-ai-y5dl.onrender.com/) · Free Render instance. Allow time for a cold start. Use non-sensitive notes and expect occasional free-tier quota limits.
+
 Turn your notes into summaries, quizzes, and smarter revision with AI. Built for SLAY HACKS as a solo project.
 
 ![Study dashboard in demo mode](screenshots/dashboard.png)

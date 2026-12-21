@@ -45,8 +45,9 @@ Python, Flask, Google Gemini REST API, PyPDF, HTML, CSS, JavaScript, localStorag
 ## Links and media
 
 - [Source code](https://github.com/nainmanoj713-cyber/StudySpark-AI)
-- Public website pending hosting access. Add the tested HTTPS URL before submission.
-- [Dashboard](screenshots/dashboard.png) · [Study guide](screenshots/summary.png) · [Quiz](screenshots/quiz.png) · [Results](screenshots/results.png) · [Revision](screenshots/revision.png) · [Analytics](screenshots/analytics-dark.png) · [Hindi](screenshots/hindi.png) · [Note search](screenshots/assistant.png) · [Mobile](screenshots/mobile.png)
+- [Try StudySpark AI on Render](https://studyspark-ai-y5dl.onrender.com/) · The free host can take a minute to wake up.
+- Live Gemini screenshots · [Study guide](screenshots/live-summary.png) · [Assistant with source](screenshots/live-assistant.png)
+- Demo screenshots · [Dashboard](screenshots/dashboard.png) · [Study guide](screenshots/summary.png) · [Quiz](screenshots/quiz.png) · [Results](screenshots/results.png) · [Revision](screenshots/revision.png) · [Analytics](screenshots/analytics-dark.png) · [Hindi](screenshots/hindi.png) · [Note search](screenshots/assistant.png) · [Mobile](screenshots/mobile.png)
 - Solo entry. Use the participant's registered Devpost profile.
 
 ## Demo script · 85 seconds
@@ -57,9 +58,9 @@ Python, Flask, Google Gemini REST API, PyPDF, HTML, CSS, JavaScript, localStorag
 
 **10–24 s · Import and summarize**
 
-Show the demo badge. Import a short text PDF with six distinct sentences about photosynthesis. Save and generate the study guide.
+Show the Gemini badge. Import a short text PDF with six distinct sentences about photosynthesis. Save and generate the study guide. Trim waiting time in the recording.
 
-“I can start with my own PDF. This demo pulls out sentences for a quick review. With a server key, Gemini can generate a study guide and questions in English or Hindi.”
+“I can start with my own PDF. Gemini turns it into a study guide in English or Hindi. I can open a source passage to check the summary against my own notes.”
 
 **24–40 s · Quiz**
 
@@ -87,4 +88,4 @@ Select Hindi in Settings, open the water-cycle sample in Quiz Generator and star
 
 ## AI-assisted development disclosure
 
-I used OpenAI Codex extensively to design the interface, generate and edit application code, run tests, prepare deployment files and draft submission materials. The optional runtime AI is Google Gemini. The attached screenshots show demo mode. The Gemini integration has been tested with simulated responses only. Demo mode does not use a language model.
+I used OpenAI Codex extensively to design the interface, generate and edit application code, run tests, deploy the app and draft submission materials. Google Gemini 3.1 Flash-Lite provides runtime AI. The separate demo mode uses no language model. I tested the integration with simulated errors and live responses in English and Hindi using a synthetic PDF. In both languages, the assistant returned the correct seed count and declined a question about funding that the document did not answer. All four sampled quiz answers matched the notes. This small test cannot establish general accuracy.
