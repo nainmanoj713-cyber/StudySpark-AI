@@ -93,6 +93,7 @@ class Tests(unittest.TestCase):
         for raw, expected in [
             ('{"answer":"प्रकाश","source":"Plants absorb sunlight"}', 200),
             ('{"answer":null,"source":null}', 200),
+            ('{"answer":"No supporting information","source":null}', 200),
             ('{"answer":"made up","source":"not in the document"}', 502),
             ("{}", 502),
             ("oops", 502),
@@ -102,6 +103,8 @@ class Tests(unittest.TestCase):
             }
             res = self.post("chat", history=["क्या"], lang="Hindi")
             self.assertEqual(res.status_code, expected)
+            if '"source":null' in raw:
+                self.assertEqual(res.json, {"answer": "नोट्स में उत्तर नहीं मिला।"})
             self.assertNotIn(b"dummy-secret", res.data)
             self.assertIn("Hindi", str(post.call_args.kwargs["json"]))
         r.status_code = 429

@@ -234,7 +234,43 @@ def grounded(data, action, notes, focus):
     )
 
 
+def response_schema(action, count):
+    string = {"type": "STRING"}
+
+    def obj(**fields):
+        return {"type": "OBJECT", "properties": fields, "required": list(fields)}
+
+    def array(item, minimum=1, maximum=12):
+        return {
+            "type": "ARRAY",
+            "items": item,
+            "minItems": minimum,
+            "maxItems": maximum,
+        }
+
+    if action == "summary":
+        return obj(
+            summary=string,
+            concepts=array(string),
+            revision=array(string),
+            source=string,
+        )
+    if action == "chat":
+        optional = {"type": "STRING", "nullable": True}
+        return obj(answer=optional, source=optional)
+    question = obj(
+        question=string,
+        options=array(string, 4, 4),
+        correct={"type": "INTEGER", "minimum": 0, "maximum": 3},
+        topic=string,
+        explanation=string,
+        source=string,
+    )
+    return obj(questions=array(question, count, count))
+
+
 def generate(instruction, payload):
+    schema = response_schema(payload.pop("action"), payload.pop("count"))
     try:
         r = requests.post(
             f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
@@ -255,6 +291,7 @@ def generate(instruction, payload):
                 ],
                 "generationConfig": {
                     "responseMimeType": "application/json",
+                    "responseSchema": schema,
                     "maxOutputTokens": 8192,
                 },
             },
@@ -299,7 +336,7 @@ def study(action):
     if not KEY:
         return demo(notes, action, lang == "Hindi", count, level, focus, history)
     prompt = {
-        "summary": "Write {summary:string, concepts:string[] of terms with definitions, revision:string[] of key takeaways}.",
+        "summary": "Write {summary:string, concepts:string[] of terms with definitions, revision:string[] of key takeaways}. Only state explicit facts. Do not infer goals, causes, outcomes or other background.",
         "chat": "Answer the last student question simply using prior questions for context. If unsupported return {answer:null,source:null}. Otherwise return {answer:string,source:string}.",
         "quiz": f"Write {count} unique {level} MCQs prioritizing focus topics. "
         + "If focus is supplied reuse those exact topic names once each. Format {questions:[{question:string,options:four distinct strings,correct:zero-based integer,topic:short stable concept name,explanation:string citing notes}]}.",
@@ -308,14 +345,9 @@ def study(action):
         f"Respond in {lang}. "
         + prompt[action]
         + " Include a source field in each question object or at the top level for chat and summary. It must be one exact, contiguous supporting quotation from notes, 8 to 1200 characters. Never translate the quotation. Use null only for unsupported chat.",
-        dict(notes=notes, questions=history, focus=focus),
+        dict(notes=notes, questions=history, focus=focus, action=action, count=count),
     )
-    if (
-        action == "chat"
-        and isinstance(data, dict)
-        and data.get("answer", "") is None
-        and data.get("source", "") is None
-    ):
+    if action == "chat" and isinstance(data, dict) and data.get("source", "") is None:
         return {
             "answer": (
                 "नोट्स में उत्तर नहीं मिला।"
