@@ -49,6 +49,21 @@ with sync_playwright() as pw:
     assert p.locator("html").get_attribute("lang") == "hi"
     click("switch")
     click("p2")
+    for error, hindi in [
+        ("Gemini quota reached. Try again later.", "उपयोग सीमा"),
+        ("Too many requests. Please wait a minute.", "एक मिनट"),
+    ]:
+        p.route(
+            "**/study/summary",
+            lambda route: route.fulfill(status=429, json={"error": error}),
+        )
+        for message in (error, hindi):
+            click("summary")
+            p.locator("#toast").filter(has_text=message).wait_for()
+            assert p.locator("[data-do=summary]").is_enabled()
+            click("switch")
+        p.unroute("**/study/summary")
+    print("PASS 429 messages and recovery in both languages", flush=True)
     p.route("**/study/summary", lambda route: route.abort("internetdisconnected"))
     click("summary")
     p.get_by_text("Connection lost.", exact=False).wait_for()
@@ -105,4 +120,13 @@ with sync_playwright() as pw:
         print("PASS", width, "Hindi/light English/dark", flush=True)
     sheet.save("preview.png")
     assert not errors, errors
+    assert p.evaluate("""()=>{
+      const s={id:123}, label="Project Start Date";
+      db.runs=[{id:123,topics:[[label,true],["project  start date ",false],["Mango trees",true],["Lemon trees",true]]},
+      {id:124,topics:[[label,false]]}];
+      if(weak(s).length!==3 || missesFor(s,"PROJECT START DATE")!==1) return false;
+      db.runs.push({id:123,topics:[["project start date ",false],["Mango trees",false]]});
+      return weak(s).join()==="Lemon trees" && topicKey("C++")!==topicKey("C") && topicKey("mW")!==topicKey("MW");
+    }""")
+    print("PASS distinct concepts, variants, note isolation and retry")
     b.close()

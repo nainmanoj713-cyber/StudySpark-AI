@@ -33,7 +33,7 @@ Take five questions. Smart Revision ranks currently missed topics within each no
 
 PDF page references use the physical page order from PyPDF. A quote must match exactly one page after whitespace normalization. Repeated or cross-page quotes, pasted text and edited PDF text can have no page label. The text extractor cannot read scans. Always compare AI explanations against the original.
 
-Without a key, demo mode selects source sentences, creates fill-in-the-blank questions with distractors of varying length similarity and retrieves keyword matches. It does not translate or call Gemini. Use several distinct sentences. Difficulty and personalization are approximate. A repeated topic is cleared by a correct answer under the same topic name. AI output can be inaccurate and names can vary.
+Without a key, demo mode selects source sentences, creates fill-in-the-blank questions with distractors of varying length similarity and retrieves keyword matches. It does not translate or call Gemini. Use several distinct sentences. Difficulty and personalization are approximate. Topic matching within a note normalizes Unicode NFC, spacing and common English capitalization. Short acronyms, symbols and mixed-case units remain distinct. Different paraphrases may remain separate. Analytics uses the earliest saved attempt across notes for the first score, individual answers for accuracy and equal weight per saved attempt for the mean. AI output can be inaccurate and names can vary.
 
 ## Data and limits
 
@@ -57,6 +57,6 @@ Import [this repository](https://github.com/nainmanoj713-cyber/StudySpark-AI) as
 
 The browser test uses installed Chrome, an isolated local server and synthetic material. It refreshes the demo screenshots before testing simulated AI responses. Gemini unit tests mock HTTP responses. See [Devpost draft and demo script](DEVPOST.md) and [project status](STATUS.md).
 
-The audit covers local storage migration, cancellation, offline behavior and six viewport widths. The Kesar test regenerates the synthetic PDF and uses controlled replies by default. Run `.venv\Scripts\python -X utf8 kesar_test.py --live` only with available free quota. This targets the public service with up to 18 model calls and records production screenshots. The separate `live_check.py` uses eight calls through local Flask. Review the printed answers against their sources. A matching quote cannot prove that the answer is correct.
+The audit covers local storage migration, cancellation, offline behavior and six viewport widths. The Kesar test regenerates the synthetic PDF and uses controlled replies by default. Run `.venv\Scripts\python -X utf8 kesar_test.py --live` only with available free quota. This targets the public service with 10 model calls per width (40 total by default, append a width such as 390 to limit the run) and records production screenshots. The separate `live_check.py` uses eight calls through local Flask. Review the printed answers against their sources. A matching quote cannot prove that the answer is correct.
 
 Lucide and Plus Jakarta Sans are bundled with their licenses in static/. The book illustration is original SVG.

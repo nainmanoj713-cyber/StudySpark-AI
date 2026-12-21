@@ -129,123 +129,156 @@ if not LIVE:
 
 with sync_playwright() as pw:
     b = pw.chromium.launch(channel="chrome")
-    p = b.new_page(viewport=dict(width=1440, height=1000), device_scale_factor=1.5)
-    p.set_default_timeout(15000)
-    errors = []
-    p.on("pageerror", lambda e: errors.append(str(e)))
+    for width in [int(v) for v in sys.argv if v.isdigit()] or [1440, 320, 390, 768]:
+        if not LIVE:
+            app.calls.clear()
+        print("Width", width, flush=True)
+        p = b.new_page(viewport=dict(width=width, height=1000), device_scale_factor=1.5)
+        p.set_default_timeout(15000)
+        errors = []
+        p.on("pageerror", lambda e: errors.append(str(e)))
 
-    def click(act):
-        p.locator(f'[data-do="{act}"]').first.click()
+        def click(act):
+            if re.fullmatch("p[0-7]", act):
+                if width <= 1020:
+                    click("menu")
+                return p.locator(f"aside [data-do={act}]").click()
+            p.locator(f'[data-do="{act}"]').first.click()
 
-    def shot(name):
-        if LIVE:
-            p.mouse.move(1, 1)
-            p.wait_for_timeout(350)
-            p.screenshot(path="screenshots/kesar-" + name + ".png", full_page=True)
-
-    def perform(action):
-        if LIVE and action != "add":
-            time.sleep(6)
-        with p.expect_response(
-            lambda r: r.request.method == "POST", timeout=65000
-        ) as resp:
-            if action == "add":
-                p.set_input_files("#file", "Kesar.pdf")
-            else:
-                click(action)
-        r = resp.value
-        data = r.json()
-        if r.status != 200:
-            raise AssertionError((action, r.status, data.get("error")))
-        p.wait_for_selector("body:not(.busy)")
-        return data
-
-    p.goto(url, timeout=120000)
-    p.wait_for_selector(".hero")
-    assert p.inner_text(".badge") == "Gemini AI"
-    assert "Water Cycle" in p.inner_text("#view")
-    shot("dashboard")
-    click("add")
-    result = perform("add")
-    assert result["pages"] == ["\n".join(lines) for lines in pages]
-    click("save")
-    print("PDF verified", flush=True)
-    summaries = []
-    for lang in ["English", "Hindi"]:
-        assert not p.locator("#view li").count()
-        a = perform("summary")
-        summaries.append(a["summary"])
-        print(lang, a["summary"], flush=True)
-        assert (
-            ("आ" in a["summary"] or re.search("[ऀ-ॿ]", a["summary"]))
-            if lang == "Hindi"
-            else re.search("[A-Za-z]", a["summary"])
-        )
-        shot(lang)
-        click("switch")
-    for s in summaries:
-        assert s in p.inner_text("#view")
-        click("switch")
-    print("Cache switching passed", flush=True)
-    click("p3")
-    qs = perform("quiz")["questions"]
-    assert len(qs) == 5
-    for i, q in enumerate(qs):
-        print(q["question"], q["options"][q["correct"]], q["source"], flush=True)
-        click("answer" + str((q["correct"] + int(i == 0)) % 4))
-    assert "80%" in p.inner_text("#view")
-    shot("results")
-    click("p6")
-    assert p.locator("details").count() == 1
-    assert qs[0]["topic"] in p.inner_text("#view")
-    p.locator("summary").click()
-    shot("plan")
-    retry = perform(p.locator("[data-do^=practice]").get_attribute("data-do"))[
-        "questions"
-    ]
-    assert len(retry) == 1 and retry[0]["topic"] == qs[0]["topic"]
-    print(
-        "Retry",
-        retry[0]["question"],
-        retry[0]["options"][retry[0]["correct"]],
-        flush=True,
-    )
-    click("answer" + str(retry[0]["correct"]))
-    p.reload()
-    p.wait_for_selector(".hero")
-    click("p6")
-    assert "No missed" in p.inner_text("#view")
-    click("p5")
-    assert all(
-        n in p.inner_text("#view")
-        for n in ["90%", "80%", "100%", "20 percentage points"]
-    )
-    shot("progress")
-    print("Score, plan, retry and refresh passed", flush=True)
-    click("p4")
-    for idx in [0, 6, 3, 1, 2, 4, 5]:
-        f = facts[idx]
-        for hi in [0, 1]:
-            p.fill("#question", f[hi])
-            data = perform("ask")
-            a = data["answer"]
-            print(idx, hi, a, data.get("source"), flush=True)
-            if f[2]:
-                assert (
-                    any(k.lower() in a.lower() for k in (f[2], f[3]))
-                    or idx == 4
-                    and re.search("six|छह|छः", a, re.I)
+        def shot(name):
+            assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"), (
+                width,
+                name,
+            )
+            if LIVE:
+                p.mouse.move(1, 1)
+                p.wait_for_timeout(350)
+                p.screenshot(
+                    path=f"screenshots/final-{width}-" + name + ".png", full_page=True
                 )
-                assert "source" in data and (
-                    f"पृष्ठ {f[4]+1}" if hi else f"Page {f[4]+1}"
-                ) in p.inner_text(".response")
-                p.locator(".response summary").click()
-                if idx == 3:
-                    shot("source-hi" if hi else "source")
-            else:
-                assert "source" not in data and ("नहीं" if hi else "couldn't") in a
-                shot("unknown-hi" if hi else "unknown")
+
+        def perform(action):
+            if LIVE and action != "add":
+                time.sleep(6)
+            with p.expect_response(
+                lambda r: r.request.method == "POST", timeout=65000
+            ) as resp:
+                if action == "add":
+                    p.set_input_files("#file", "Kesar.pdf")
+                else:
+                    click(action)
+            r = resp.value
+            data = r.json()
+            if r.status != 200:
+                raise AssertionError((action, r.status, data.get("error")))
+            p.wait_for_selector("body:not(.busy)")
+            return data
+
+        p.goto(url, timeout=120000)
+        p.wait_for_selector(".hero")
+        assert p.inner_text(".badge") == "Gemini AI"
+        assert "Water Cycle" in p.inner_text("#view")
+        click("switch")
+        assert "जल चक्र" in p.inner_text("#view") and "Water Cycle" not in p.inner_text(
+            "#view"
+        )
+        click("switch")
+        assert "Water Cycle" in p.inner_text("#view") and "जल चक्र" not in p.inner_text(
+            "#view"
+        )
+        shot("dashboard")
+        click("add")
+        result = perform("add")
+        assert result["pages"] == ["\n".join(lines) for lines in pages]
+        click("save")
+        print("PDF verified", flush=True)
+        summaries = []
+        for lang in ["English", "Hindi"]:
+            assert not p.locator("#view li").count()
+            a = perform("summary")
+            summaries.append(a["summary"])
+            print(lang, a["summary"], flush=True)
+            assert (
+                ("आ" in a["summary"] or re.search("[ऀ-ॿ]", a["summary"]))
+                if lang == "Hindi"
+                else re.search("[A-Za-z]", a["summary"])
+            )
+            shot(lang)
             click("switch")
-    assert not errors, errors
-    print("PASS", "Live Gemini" if LIVE else "Local fixtures", flush=True)
+        for s in summaries:
+            assert s in p.inner_text("#view")
+            click("switch")
+        print("Cache switching passed", flush=True)
+        click("p3")
+        qs = perform("quiz")["questions"]
+        assert len(qs) == 5
+        for i, q in enumerate(qs):
+            print(q["question"], q["options"][q["correct"]], q["source"], flush=True)
+            click("answer" + str((q["correct"] + int(i == 0)) % 4))
+        assert "80%" in p.inner_text("#view")
+        shot("results")
+        click("p6")
+        assert p.locator("details").count() == 1
+        assert qs[0]["topic"] in p.inner_text("#view")
+        p.locator("summary").click()
+        shot("plan")
+        retry = perform(p.locator("[data-do^=practice]").get_attribute("data-do"))[
+            "questions"
+        ]
+        assert len(retry) == 1 and retry[0]["topic"] == qs[0]["topic"]
+        print(
+            "Retry",
+            retry[0]["question"],
+            retry[0]["options"][retry[0]["correct"]],
+            flush=True,
+        )
+        click("answer" + str(retry[0]["correct"]))
+        p.reload()
+        p.wait_for_selector(".hero")
+        click("p6")
+        assert "No missed" in p.inner_text("#view")
+        click("p5")
+        assert all(
+            n in p.inner_text("#view")
+            for n in ["90%", "80%", "100%", "20 percentage points"]
+        )
+        metrics = p.locator(".metrics span").all_inner_texts()
+        assert [x.splitlines() for x in metrics] == [
+            ["First-attempt score", "80%"],
+            ["Overall accuracy", "83.33%", "5 / 6"],
+            ["Average attempt score", "90%"],
+        ], metrics
+        shot("progress")
+        click("switch")
+        assert "कुल सटीकता" in p.inner_text(".metrics")
+        shot("progress-hi")
+        click("switch")
+        print("Score, plan, retry and refresh passed", flush=True)
+        click("p4")
+        for idx in ([0, 6, 3] if LIVE else [0, 6, 3, 1, 2, 4, 5]):
+            f = facts[idx]
+            for hi in [0, 1]:
+                p.fill("#question", f[hi])
+                data = perform("ask")
+                a = data["answer"]
+                print(idx, hi, a, data.get("source"), flush=True)
+                if f[2]:
+                    assert (
+                        any(k.lower() in a.lower() for k in (f[2], f[3]))
+                        or idx == 4
+                        and re.search("six|छह|छः", a, re.I)
+                    )
+                    assert pages[f[4]][f[5]] in data["source"] and (
+                        f"पृष्ठ {f[4]+1}" if hi else f"Page {f[4]+1}"
+                    ) in p.inner_text(".response")
+                    p.locator(".response summary").click()
+                    if idx == 3:
+                        shot("source-hi" if hi else "source")
+                else:
+                    assert "source" not in data and ("नहीं" if hi else "couldn't") in a
+                    shot("unknown-hi" if hi else "unknown")
+                click("switch")
+        assert not errors, errors
+        print("PASS", "Live Gemini" if LIVE else "Local fixtures", flush=True)
+        p.close()
     b.close()

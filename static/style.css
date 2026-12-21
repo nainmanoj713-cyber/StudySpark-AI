@@ -913,7 +913,8 @@ input::file-selector-button {
     display: none;
   }
   .metrics {
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 12px;
   }
 }
 @media (max-width: 380px) {

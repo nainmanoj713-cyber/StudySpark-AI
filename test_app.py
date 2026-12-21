@@ -150,3 +150,23 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.post("summary").status_code, 429)
         post.side_effect = requests.Timeout()
         self.assertEqual(self.post("quiz").status_code, 504)
+
+    @patch("app.time.monotonic")
+    def test_global_and_ip_windows(self, clock):
+        clock.return_value = 100
+
+        def send(ip):
+            return self.client.post(
+                "/study/summary",
+                json={"notes": notes},
+                headers=headers,
+                environ_base={"REMOTE_ADDR": ip},
+            )
+
+        for ip in ("192.0.2.1", "192.0.2.2", "192.0.2.3"):
+            for _ in range(20):
+                self.assertEqual(send(ip).status_code, 200)
+            self.assertEqual(send(ip).status_code, 429)
+        self.assertEqual(send("192.0.2.4").status_code, 429)
+        clock.return_value += 61
+        self.assertEqual(send("192.0.2.1").status_code, 200)

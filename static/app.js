@@ -124,27 +124,47 @@ const average = (rs) =>
   rs.length
     ? Math.round(rs.reduce((a, r) => a + r.score, 0) / rs.length) + "%"
     : "—";
+// Match display variants within a note. Preserve symbols, short units and
+// mixed-case identifiers. A shared quote alone does not identify a concept.
+function topicKey(label) {
+  return label
+    .normalize("NFC")
+    .trim()
+    .replace(/\s+/gu, " ")
+    .replace(/\b(?:[A-Z][a-z]{2,}|[A-Z]{4,})\b/g, (word) =>
+      word.toLowerCase(),
+    );
+}
 function weak(s) {
   const status = new Map();
-  db.runs
-    .filter((r) => r.id === s.id)
-    .forEach((r) =>
-      r.topics.forEach(([t]) =>
-        status.set(
-          t,
-          r.topics.some(([name, miss]) => name === t && miss),
-        ),
-      ),
-    );
-  return [...status]
-    .filter((x) => x[1])
-    .map((x) => x[0])
+  for (const run of db.runs) {
+    if (run.id !== s.id) continue;
+    const missed = new Map();
+    for (const [label, miss] of run.topics) {
+      const key = topicKey(label);
+      if (miss) missed.set(key, label);
+      else if (!missed.has(key)) missed.set(key, null);
+    }
+    for (const [key, label] of missed) status.set(key, label);
+  }
+  return [...status.values()]
+    .filter(Boolean)
     .sort((a, b) => missesFor(s, b) - missesFor(s, a));
+}
+function accuracy(runs) {
+  const answers = runs.flatMap((r) => r.topics);
+  const right = answers.filter(([, miss]) => !miss).length;
+  return answers.length
+    ? `<strong>${((100 * right) / answers.length).toFixed(2)}%</strong>${right} / ${answers.length}`
+    : "<strong>—</strong>";
 }
 function missesFor(s, topic) {
   return db.runs.filter(
     (r) =>
-      r.id === s.id && r.topics.some(([name, miss]) => name === topic && miss),
+      r.id === s.id &&
+      r.topics.some(
+        ([name, miss]) => topicKey(name) === topicKey(topic) && miss,
+      ),
   ).length;
 }
 const select = (id, options, value) =>
@@ -264,7 +284,11 @@ function dashboard() {
     "</h2><section>" +
     [
       [t("Quizzes taken"), db.runs.length, "list-checks"],
-      [t("Average score"), average(db.runs), "chart-column"],
+      [
+        tr("Average attempt score", "प्रति प्रयास औसत अंक"),
+        average(db.runs),
+        "chart-column",
+      ],
       [
         t("Topics to revise"),
         db.sets.reduce((a, s) => a + weak(s).length, 0),
@@ -336,8 +360,14 @@ function review(s) {
         const run = db.runs
           .slice()
           .reverse()
-          .find((r) => r.id === s.id && r.topics.some(([x]) => x === t));
-        const index = run.topics.findIndex(([x, m]) => x === t && m);
+          .find(
+            (r) =>
+              r.id === s.id &&
+              r.topics.some(([x]) => topicKey(x) === topicKey(t)),
+          );
+        const index = run.topics.findIndex(
+          ([x, m]) => topicKey(x) === topicKey(t) && m,
+        );
         const quote = run.sources?.[index],
           explanation = run.explanations?.[index];
         return (
@@ -652,30 +682,32 @@ function content() {
       heading(
         t("Quiz history"),
         db.runs.length
-          ? t("Recent attempts first · Each quiz counts equally")
+          ? tr(
+              "All saved attempts · Newest first",
+              "सभी सहेजे गए प्रयास · नवीनतम पहले",
+            )
           : t(
               "Complete a quiz to see your scores and track what needs practice.",
             ),
       ) +
       (db.runs.length
         ? '<div class="metrics"><span>' +
-          t("Average") +
+          tr("First-attempt score", "पहले प्रयास के अंक") +
+          "<strong>" +
+          db.runs[0].score +
+          "%</strong></span><span>" +
+          tr("Overall accuracy", "कुल सटीकता") +
+          accuracy(db.runs) +
+          "</span><span>" +
+          tr("Average attempt score", "प्रति प्रयास औसत अंक") +
           "<strong>" +
           average(db.runs) +
-          "</strong></span><span>" +
-          t("Latest") +
-          "<strong>" +
-          db.runs.at(-1).score +
-          "%</strong></span><span>" +
-          t("Attempts") +
-          "<strong>" +
-          db.runs.length +
           "</strong></span></div>" +
           comparison(db.runs) +
           "<small>" +
           tr(
-            "Score = correct answers ÷ questions × 100, rounded. Average includes retries equally, even when shorter. Different quizzes can vary in difficulty.",
-            "अंक = सही उत्तर ÷ कुल प्रश्न × 100, निकटतम पूर्णांक तक। औसत में छोटे अभ्यास भी बराबर गिने जाते हैं। कठिनाई अलग हो सकती है।",
+            "Overall accuracy counts each answer equally. The average gives each attempt equal weight, including shorter retries.",
+            "कुल सटीकता में हर उत्तर का समान महत्व है। औसत में छोटे अभ्यास समेत हर प्रयास बराबर गिना जाता है।",
           ) +
           "</small>"
         : "") +
@@ -692,7 +724,7 @@ function content() {
             r.score +
             "% · " +
             r.topics.length +
-            tr(" questions", " प्रश्न") +
+            tr(r.topics.length === 1 ? " question" : " questions", " प्रश्न") +
             '</p><progress aria-label="' +
             t("Quiz score") +
             '" value="' +
@@ -1019,10 +1051,14 @@ async function act(id) {
         const run = db.runs.findLast(
           (r) =>
             r.id === set.id &&
-            r.topics.some(([name, miss]) => name === topic && miss),
+            r.topics.some(
+              ([name, miss]) => topicKey(name) === topicKey(topic) && miss,
+            ),
         );
         return run?.questions?.[
-          run.topics.findIndex(([name, miss]) => name === topic && miss)
+          run.topics.findIndex(
+            ([name, miss]) => topicKey(name) === topicKey(topic) && miss,
+          )
         ];
       })
       .filter(Boolean);
