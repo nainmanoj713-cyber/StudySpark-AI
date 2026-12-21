@@ -137,7 +137,13 @@ with sync_playwright() as pw:
         if not LIVE:
             app.calls.clear()
         print("Width", width, flush=True)
-        p = b.new_page(viewport=dict(width=width, height=1000), device_scale_factor=1.5)
+        touch = "--touch" in sys.argv
+        p = b.new_page(
+            viewport=dict(width=width, height=844 if touch else 1000),
+            device_scale_factor=2 if touch else 1.5,
+            has_touch=touch,
+            is_mobile=touch,
+        )
         if "--slow" in sys.argv:
             cdp = p.context.new_cdp_session(p)
             cdp.send("Network.enable")
@@ -158,8 +164,13 @@ with sync_playwright() as pw:
             if re.fullmatch("p[0-7]", act):
                 if width <= 1020:
                     click("menu")
-                return p.locator(f"aside [data-do={act}]").click()
-            p.locator(f'[data-do="{act}"]').first.click()
+                control = p.locator(f"aside [data-do={act}]")
+            else:
+                control = p.locator(f'[data-do="{act}"]').first
+            if touch:
+                control.tap()
+            else:
+                control.click()
 
         def shot(name):
             assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"), (
@@ -168,9 +179,12 @@ with sync_playwright() as pw:
             )
             if LIVE:
                 p.mouse.move(1, 1)
+                p.evaluate("window.scrollTo(0,0)")
                 p.wait_for_timeout(350)
+                prefix = "touch" if touch else "final"
                 p.screenshot(
-                    path=f"screenshots/final-{width}-" + name + ".png", full_page=True
+                    path=f"screenshots/{prefix}-{width}-" + name + ".png",
+                    full_page=True,
                 )
 
         def perform(action, retry_timeout=True):
@@ -187,11 +201,11 @@ with sync_playwright() as pw:
             data = r.json()
             if (
                 real
-                and r.status == 504
+                and r.status in (500, 502, 503, 504)
                 and retry_timeout
                 and not r.headers.get("retry-after")
             ):
-                print("504 retry", action, flush=True)
+                print(r.status, "retry", action, flush=True)
                 p.wait_for_selector("body:not(.busy)")
                 return perform(action, False)
             if r.status != 200:
@@ -291,7 +305,7 @@ with sync_playwright() as pw:
             for hi in [0, 1]:
                 p.fill("#question", f[hi])
                 data = perform("ask")
-                a = data["answer"]
+                a = data["answer"].translate(str.maketrans("०१२३४५६७८९", "0123456789"))
                 print(idx, hi, a, data.get("source"), flush=True)
                 if f[2]:
                     assert (

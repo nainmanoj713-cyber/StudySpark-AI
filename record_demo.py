@@ -169,6 +169,16 @@ def capture(p):
             p.wait_for_timeout(60)
         p.wait_for_timeout(300)
         p.screenshot(path=dest / f"{n:02}-6.png")
+        if n in (0, 3, 5, 7, 9, 13, 14, 18, 19):
+            p.keyboard.press("Control+Home")
+            p.wait_for_timeout(400)
+            p.screenshot(path=f"screenshots/release-{n:02}.png", full_page=True)
+            p.set_viewport_size(dict(width=390, height=844))
+            p.wait_for_timeout(400)
+            assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            p.screenshot(path=f"screenshots/release-mobile-{n:02}.png", full_page=True)
+            p.set_viewport_size(dict(width=1440, height=720))
+            p.wait_for_timeout(200)
 
     def call(act):
         for attempt in range(2):
@@ -196,8 +206,12 @@ def capture(p):
     scene(0)
     click("add")
     scene(1)
-    p.set_input_files("#file", "Kesar.pdf")
-    p.wait_for_function("document.querySelector('#notes').value.includes('Friday')")
+    with p.expect_response("**/pdf") as uploaded:
+        p.set_input_files("#file", "Kesar.pdf")
+    pages = uploaded.value.json()["pages"]
+    assert len(pages) == 2 and "Friday" in pages[1] and "Mira" in pages[0]
+    p.wait_for_selector("body:not(.busy)")
+    assert "Friday" in p.input_value("#notes")
     scene(2)
     click("save")
     call("summary")

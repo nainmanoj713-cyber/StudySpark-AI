@@ -2,9 +2,54 @@
 
 [Public app](https://studyspark-ai-y5dl.onrender.com/) · [Release identifier](https://studyspark-ai-y5dl.onrender.com/health) · [Test input](Kesar.pdf) · [Devpost story and 160-second script](DEVPOST.md)
 
-## Final audit · e118617
+## Release 550271d · 21 December 2026
 
-The [deployed application](https://studyspark-ai-y5dl.onrender.com/) runs commit [e118617](https://github.com/nainmanoj713-cyber/StudySpark-AI/commit/e1186172250875856617e10c84f3e3377d80169a). The earlier release sections below are historical.
+The existing Render Free service reported [550271d1acc0](https://github.com/nainmanoj713-cyber/StudySpark-AI/commit/550271d1acc087ac903831a08eb16eadb075d6db) at /health with AI configured. The later commit updates evidence, recording and test scripts only. [Captioned MP4](StudySpark-Demo.mp4) · [English transcript](StudySpark-Demo.srt) · [Android checklist](MOBILE.md).
+
+### Public Gemini checks
+
+In clean Chrome sessions I compared every displayed overview, key concept and revision entry in the four guides below to the source. Each entry counts once, including an overview containing several sentences. Repeated facts are counted for display fidelity, not as independent observations. Coverage counts distinct source sentences represented anywhere in the guide.
+
+| Material | Language | Supported entries | Sentence coverage |
+|---|---|---|---|
+| [Kesar PDF](Kesar.pdf) | [English](screenshots/release-03.png) | 5/5 | 5/6 |
+| Kesar PDF | [Hindi](screenshots/release-05.png) | 5/5 | 5/6 |
+| Cedar notes | [English](screenshots/cedar-English.png) | 6/6 | 5/5 |
+| Cedar notes | [Hindi](screenshots/cedar-Hindi.png) | 5/5 | 5/5 |
+
+All 21 displayed items in this small sample matched their source. Coverage was 20/22 sentence-language pairs. Both Kesar guides omitted the line about six blue tanks. They retained 250 litres per tank, Mira, 12 April 2025, 37 mango trees, 14 lemon trees and Friday water **levels**. Neither invented a purpose. Cedar preserved the experiment name, tray identifiers, 17 bean seeds, 29 pea seeds, 40 millilitres daily, darkness for tray A and six hours of light for tray B. Earlier local runs produced a literal translation of Cedar, validation rejections and repeated provider 503s. These results describe the four returned public guides, not availability or general accuracy.
+
+The [Hindi answer](screenshots/release-07.png) cited Friday on page 2. The [English budget question](screenshots/release-09.png) returned no answer and no invented source. Five quiz keys (date, mango count, leader, volume and weekday) plus the one retry key agreed with the PDF. One incorrect distractor was an impossible date, 37 April. The demo deliberately missed the first item. The [review plan](screenshots/release-mobile-14.png) contained only the date. Correcting it cleared the plan after reload. [Analytics](screenshots/release-18.png) showed 80% first attempt, 83.33% overall (5/6), and 90% mean attempt score. One public summary action returned 503 before a subsequent request succeeded. The video omits this wait and failed request.
+
+### Additional live touch run
+
+The complete 390 px touch workflow also passed on the public URL under the same slower network simulation. [English](screenshots/touch-390-English.png) covered 5/6 source sentences and [Hindi](screenshots/touch-390-Hindi.png) covered 6/6 after one 503 retry. All 11 additional displayed entries were supported. Across all six final guides this gives **32/32 supported displayed entries and 31/34 sentence coverage**. Two source documents, repeated entries and manual grading limit generalization. Failed requests are separate from these accuracy counts.
+
+The assistant returned 37 mango trees on page 1 and [Friday on page 2](screenshots/touch-390-source-hi.png) in both languages. Both [English](screenshots/touch-390-unknown.png) and [Hindi](screenshots/touch-390-unknown-hi.png) declined the missing budget. All six additional quiz and retry keys agreed with the source, including 37 + 14 trees and 6 × 250 litres. The single missed date cleared after retry. [Scores after refresh](screenshots/touch-390-progress.png) matched the desktop run.
+
+### Performance and reliability
+
+Chrome navigation to visible dashboard, in seconds, on the same computer. These are small samples affected by network and hosting conditions.
+
+| Measurement | Prior e118617 | New 550271d |
+|---|---|---|
+| First visit after inactivity | 28.632 | 14.122 |
+| Two warm visits | 1.559, 1.140 | 0.620, 0.670 |
+| Warm mean | 1.350 | 0.645 |
+| First visit after deployment health check | n/a | 0.897 |
+
+The first baseline navigation received an initial 503 from the hosting layer and reached the dashboard after startup. The new health check warmed the host before the 0.897 s sample. After more than 16 minutes of inactivity, the release also began with an HTTP 503, reached the dashboard and then returned HTTP 200 on two further visits (0.772 and 0.674 seconds). Cold samples are one per build. The two warm means differ by about 52%. Do not infer a guaranteed speedup. The icon asset served on page load fell from 527,953 bytes to 16,283 bytes before compression. The old licensed bundle remains available locally. Versioned assets can be reused for one day. Startup no longer waits for an extra health call. PDF text length is accumulated in one pass while preserving extraction limits.
+
+### Verification and boundaries
+
+- 13 Flask tests passed. HTTP 500/502/503/504 retries are bounded and jittered. A 429 triggers cooldown without a model switch. A long Retry-After is passed back. These cases were exercised with controlled HTTP responses. The real provider also returned 503s. Real quota was never deliberately exhausted.
+- Three local Chrome suites passed. Eight views at 320, 375, 390, 768, 1024 and 1440 px, Hindi and English, light and dark, stale results, history migration, unreadable local storage, duplicate submissions, offline recovery and scoring were exercised. The four-width local Kesar test used fixtures. A second full local Kesar run passed with simulated touch and slow networking at 320, 390 and 768 px.
+- The public touch simulation used 350 ms added latency, 95,000 bytes/s down and 40,000 bytes/s up. Chrome visited all eight views at 320, 390 and 768 px and reloaded the saved Cedar note at 390 px. No physical Android phone was available. TalkBack and a real device's file picker remain unverified.
+- The server keeps credentials out of browser responses. No tracked .env or common key patterns were found in the release scan. This is a targeted regression check. Rate limiting and cooldown are per process. Uploaded PDFs require selectable text. Mixed scans can lose content. Clearing browser storage removes progress. Cross-language meaning, proper names, plausible distractors and genuinely equivalent topic names still need human review.
+
+## Earlier audit · e118617
+
+The [deployed application](https://studyspark-ai-y5dl.onrender.com/) previously ran commit [e118617](https://github.com/nainmanoj713-cyber/StudySpark-AI/commit/e1186172250875856617e10c84f3e3377d80169a). The earlier release sections below are historical.
 
 - In a clean history, four right out of five scored 80%. One correct retry gave 5/6 overall accuracy (83.33%) and an equal-weight average attempt score of 90%. First attempt means the earliest saved attempt across all notes in this browser. The per-note revision list contained only the missed start date and was empty after the retry and reload.
 - The local Chrome audit checked that a case and spacing variant of Project Start Date resolves within the same note. Mango and lemon counts stayed separate. Unit symbols, short acronyms and arbitrary synonyms require care. Matching is deliberately conservative.
@@ -30,7 +75,7 @@ The [deployed application](https://studyspark-ai-y5dl.onrender.com/) runs commit
 
 ## Automated evidence
 
-- Nine Flask unit tests cover input lengths, Hindi notes, demo tasks, malformed and oversized uploads, unsupported types, image-only pages, duplicate choices, missing evidence, malformed model replies, throttling, timeouts and request headers. Provider failures are simulated.
+- Thirteen Flask unit tests cover input lengths, Hindi notes, demo tasks, malformed and oversized uploads, unsupported types, image-only pages, duplicate choices, missing evidence, malformed model replies, throttling, timeouts and request headers. Provider failures are simulated.
 - Chrome ran the original browser suite with synthetic input, a demo server and a stubbed model. It covers note editing, deletion within the test profile, safe rendering, persistence, scoring, revision, assistant lookup, keyboard submission, reduced motion and theme switching.
 - The Chrome audit tested migration, edits, personal notes, refresh, network failure, disabled submission and two delayed responses after switching language or document. It checked eight views at 320, 375, 390, 768, 1024 and 1440 CSS pixels. No horizontal document overflow was detected. These are browser viewport tests, not physical-device or assistive-technology certification.
 - The Kesar browser test uses synthetic controlled responses locally. Its live variant uses real Gemini responses. It deliberately chooses the returned correct index on four questions and a different index on one to test scoring. The responses need separate human-readable review.
@@ -67,8 +112,8 @@ The [written rules](https://slayy-hacks.devpost.com/rules) and [overview](https:
 
 Show the source-backed retry first, then the missing budget answer and language switch. Keep the original PDF visible for verification. Explain equal weighting and the small sample. Actual learning gains would require a consented delayed-recall study.
 
-The [prize listing](https://slayy-hacks.devpost.com/) describes a $500 Best Beginner Hack for the highest scoring project made entirely by first-time hackathon participants. The eligibility panel also lists students above the legal age of majority in their country, geographic restrictions and no companies or professional organizations. Solo participation is permitted. First-time status and personal eligibility are unconfirmed.
+The [prize listing](https://slayy-hacks.devpost.com/) describes a $500 Best Beginner Hack for the highest scoring project made entirely by first-time hackathon participants. The eligibility panel also lists students above the legal age of majority in their country, geographic restrictions and no companies or professional organizations. Solo participation is permitted. The participant reports this is their first hackathon and they are competing solo. Personal eligibility still needs confirmation.
 
 The [schedule](https://slayy-hacks.devpost.com/details/dates) lists December 25, 2026 at 5 pm EST and judging December 26–30. The overview header matches, but its narrative and the rules state December 7. The overview also directs participants to the displayed Devpost time. A formal extension has not been established. Confirm with the organizer before relying on either date.
 
-No Devpost entry has been submitted. No paid service was activated. Recording and approval remain with the participant.
+No Devpost entry has been submitted. No paid service was activated. The participant retains final review and submission.

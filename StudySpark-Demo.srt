@@ -1,0 +1,79 @@
+1
+00:00:00,000 --> 00:00:08,000
+I built StudySpark AI for my first solo hackathon. After a quiz, I want to know exactly what to study next.
+
+2
+00:00:08,000 --> 00:00:16,000
+I start with a two-page PDF about a garden project. The file contains selectable text.
+
+3
+00:00:16,000 --> 00:00:24,000
+Here are the extracted notes. I can check the dates, tree counts and water measurements before saving.
+
+4
+00:00:24,000 --> 00:00:32,000
+Gemini selects passages from these notes. I can check the original wording as I read.
+
+5
+00:00:32,000 --> 00:00:40,000
+Each item in the guide has its own source. A unique match also gives me the page number.
+
+6
+00:00:40,000 --> 00:00:48,000
+I switch to Hindi and generate a separate guide. My original English notes stay intact.
+
+7
+00:00:48,000 --> 00:00:56,000
+What day did students measure the water levels? I can ask in Hindi.
+
+8
+00:00:56,000 --> 00:01:04,000
+The answer is Friday. I can check that against the English sentence on page two.
+
+9
+00:01:04,000 --> 00:01:12,000
+The document never gives a budget. I ask anyway to see how the assistant handles missing evidence.
+
+10
+00:01:12,000 --> 00:01:20,000
+The assistant says the answer is missing. There is no made-up amount or citation.
+
+11
+00:01:20,000 --> 00:01:28,000
+I choose a five-question quiz. I will deliberately miss one question to show the review process.
+
+12
+00:01:28,000 --> 00:01:36,000
+I choose one incorrect answer. For the remaining four questions, I choose the answers supported by the PDF.
+
+13
+00:01:36,000 --> 00:01:44,000
+The quiz continues with questions drawn from the same notes. Each choice counts once.
+
+14
+00:01:44,000 --> 00:01:52,000
+Four out of five gives me 80 percent. I can compare my choice with the answer and its explanation.
+
+15
+00:01:52,000 --> 00:02:00,000
+Smart Revision puts the one missed concept on my plan. I can review the source before trying again.
+
+16
+00:02:00,000 --> 00:02:08,000
+This retry covers just the missed concept. I answer it using the passage I reviewed.
+
+17
+00:02:08,000 --> 00:02:16,000
+I got the retry right. A one-question result tells me about this mistake, not my entire subject.
+
+18
+00:02:16,000 --> 00:02:24,000
+I reload the page. The missed concept is cleared, and both attempts remain saved in this browser.
+
+19
+00:02:24,000 --> 00:02:32,000
+Five correct answers out of six gives 83.33 percent accuracy. The average of the two attempt scores is 90 percent.
+
+20
+00:02:32,000 --> 00:02:40,000
+My biggest lesson was to make every answer easy to check. StudySpark connects one mistake to a source and a next step.

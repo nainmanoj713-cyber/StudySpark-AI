@@ -8,7 +8,7 @@ Turn a missed quiz question into a study plan. Find the original passage, practi
 
 ## Inspiration and problem
 
-A score of 80% sounds reassuring until you try to find the one detail you forgot in a long chapter. Rereading the whole document takes time, and a generated explanation can be hard to trust when you cannot see its source. I wanted the next study session to begin with that one missed idea.
+A score of 80% sounds reassuring until you try to find the one detail you forgot in a long chapter. Rereading the whole document takes time, and a generated explanation can be hard to trust when you cannot see its source. As a first-time hackathon participant working solo, I wanted the next study session to begin with that one missed idea.
 
 ## What it does
 
@@ -52,10 +52,11 @@ This is a solo project. I used OpenAI Codex extensively for design, coding, debu
 
 ## Screenshots
 
-[Public dashboard](screenshots/kesar-dashboard.png) · [English guide](screenshots/kesar-English.png) · [Hindi guide](screenshots/kesar-Hindi.png) · [Hindi answer with English source](screenshots/kesar-source-hi.png) · [Unsupported question](screenshots/kesar-unknown.png) · [Quiz results](screenshots/kesar-results.png) · [Personal study plan](screenshots/kesar-plan.png) · [Score comparison](screenshots/kesar-progress.png) · [Mobile English](screenshots/public-mobile-en.png) · [Mobile Hindi](screenshots/public-mobile-hi.png)
+[Captioned demonstration](StudySpark-Demo.mp4) · [Transcript with timings](StudySpark-Demo.srt)
 
-[Dashboard](screenshots/dashboard.png) · [Hindi mobile](screenshots/mobile-hi.png) · [English mobile](screenshots/mobile-en.png) · [Revision](screenshots/revision.png) · [Analytics](screenshots/analytics-dark.png). These images show demo mode.
+[Dashboard](screenshots/release-00.png) · [Hindi guide on mobile](screenshots/cedar-Hindi.png) · [Cited answer](screenshots/release-07.png) · [Missing information](screenshots/release-09.png) · [Quiz feedback](screenshots/release-13.png) · [Study plan](screenshots/release-mobile-14.png) · [Analytics](screenshots/release-18.png)
 
+The video uses browser captures of the deployed application with genuine Gemini replies. The recording script automates the inputs, deliberately gets the first question wrong and selects the returned correct choices for the rest. It holds screens for readability and omits network waits, one failed request and intermediate quiz screens. The video illustrates the workflow, not a student's actual learning outcome.
 
 ## Demonstration script · 2 minutes 40 seconds
 

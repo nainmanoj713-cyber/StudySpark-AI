@@ -1,6 +1,6 @@
 # StudySpark AI
 
-[Open the public app](https://studyspark-ai-y5dl.onrender.com/) · Free Render instance. Allow time for a cold start. Use non-sensitive notes and expect occasional free-tier quota limits.
+[Watch the 2:40 demo](StudySpark-Demo.mp4) · [Read the transcript](StudySpark-Demo.srt) · [Open the public app](https://studyspark-ai-y5dl.onrender.com/) · Free Render instance. Allow time for a cold start. Use non-sensitive notes and expect occasional free-tier quota limits.
 
 Turn your notes into summaries, quizzes, and smarter revision with AI. Built for SLAY HACKS as a solo project.
 
@@ -66,5 +66,5 @@ Lucide and Plus Jakarta Sans are bundled with their licenses in static/. The boo
 - The guide uses source excerpts for same-language material. Each overview, concept and revision point has its own original passage. Translated passages are checked for source membership, digit sequences, selected units, names and common water measurement terms. One regeneration is allowed on failed validation when time and call budgets permit. Translation quality still needs human review. Older guides stay in local history but are excluded from the new evidence cache.
 - A generation action allows at most three provider calls including validation retries, with a 47-second scheduling budget, exponential backoff and jitter. Timeouts are bounded per connection and read. A slow response may still reach the browser timeout. Quota responses start a process-wide cooldown. Longer Retry-After values return to the browser. Do not retry during cooldown. No demo content is substituted after an AI error.
 - Only public assets use browser caching. The homepage carries a provider-mode flag and release-specific asset URLs. Health, study data and PDF responses use no-store. PDF parsing stays in a time-limited subprocess. Image-only scans need external OCR. Check mixed documents for missing pages before saving.
-- Run `python kesar_test.py --slow 390` for an isolated mobile network simulation, or append `--live` for the public service. Use `python live_check.py --guides` to test just the two Cedar summaries with a privately configured local key. See [physical Android checks](MOBILE.md).
+- Run `python kesar_test.py --slow --touch 390` for an isolated mobile network simulation, or append `--live` for the public service. Use `python live_check.py --guides` to test just the two Cedar summaries with a privately configured local key. See [physical Android checks](MOBILE.md).
 - To recreate the captioned demo on Windows, install the development requirements, Chrome and FFmpeg. From the repository root, run `python record_demo.py` with available free quota and working internet. This uses the public app in a new profile. Review the generated answers and captions before sharing. The recording uses timed browser captures, removes wait time and holds each screen for reading. `python record_demo.py --export` re-encodes a completed capture without new AI requests.
