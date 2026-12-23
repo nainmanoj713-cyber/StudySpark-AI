@@ -837,7 +837,7 @@ function editor(s) {
     '"><label class="upload">' +
     icon("upload") +
     t("Import a PDF · up to 5 MB, 40 pages") +
-    '<input id="file" type="file" accept=".pdf"></label><textarea id="notes" aria-label="' +
+    '<input id="file" type="file" accept=".pdf"></label><p id="scanNotice" role="status" hidden></p><textarea id="notes" aria-label="' +
     t("Notes") +
     '" maxlength="30000" placeholder="' +
     t("Paste at least 30 characters…") +
@@ -1186,6 +1186,19 @@ document.onchange = async (e) => {
       let r = await api("pdf", fd);
       $("#notes").value = r.notes;
       imported = r.pages;
+      const notice = $("#scanNotice");
+      notice.hidden = !r.emptyPages?.length;
+      notice.textContent = notice.hidden
+        ? ""
+        : tr(
+            "No selectable text on pages ",
+            "इन पृष्ठों पर चयन योग्य पाठ नहीं मिला — ",
+          ) +
+          r.emptyPages.join(", ") +
+          tr(
+            ". Review the PDF and paste missing text before saving.",
+            "। सहेजने से पहले मूल पीडीएफ जाँचें और छूटा पाठ पेस्ट करें।",
+          );
       $("#title").value = f.name.slice(0, -4).slice(0, 90);
     } catch (err) {
       if (err.name !== "AbortError") warn(err.message);

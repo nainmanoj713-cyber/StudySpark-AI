@@ -37,7 +37,7 @@ Without a key, demo mode selects source sentences, creates fill-in-the-blank que
 
 ## Data and limits
 
-The browser stores notes, summaries and quiz history in localStorage. Changing note text resets associated results. Clear data in Settings on shared machines. Chat lasts until navigation. Text PDFs up to 5 MB, 40 pages and 30,000 characters are processed in a temporary subprocess with a timeout and a Linux memory limit. No OCR. The server does not deliberately persist uploads or study text. Requests send content to Flask and, when configured, study material and relevant conversation context to Google. Avoid personal or confidential material.
+The browser stores notes, summaries and quiz history in localStorage. Changing note text resets associated results. Clear data in Settings on shared machines. Chat lasts until navigation. Text PDFs up to 5 MB, 40 pages and 30,000 characters are processed in a temporary subprocess with a timeout and a Linux memory limit. No server-side OCR. The server does not deliberately persist uploads or study text. Requests send content to Flask and, when configured, study material and relevant conversation context to Google. Avoid personal or confidential material.
 
 The public interface has no login. The rate limiter is per process, with a shared cap and an IP cap that may be shared behind proxies. For wider use add authentication, centralized rate limits, provider spending limits and isolated PDF workers. Use HTTPS. Output shape checks do not guarantee factual accuracy or defeat all prompt injection.
 
@@ -65,6 +65,20 @@ Lucide and Plus Jakarta Sans are bundled with their licenses in static/. The boo
 
 - The guide uses source excerpts for same-language material. Each overview, concept and revision point has its own original passage. Translated passages are checked for source membership, digit sequences, selected units, names and common water measurement terms. One regeneration is allowed on failed validation when time and call budgets permit. Translation quality still needs human review. Older guides stay in local history but are excluded from the new evidence cache.
 - A generation action allows at most three provider calls including validation retries, with a 47-second scheduling budget, exponential backoff and jitter. Timeouts are bounded per connection and read. A slow response may still reach the browser timeout. Quota responses start a process-wide cooldown. Longer Retry-After values return to the browser. Do not retry during cooldown. No demo content is substituted after an AI error.
-- Only public assets use browser caching. The homepage carries a provider-mode flag and release-specific asset URLs. Health, study data and PDF responses use no-store. PDF parsing stays in a time-limited subprocess. Image-only scans need external OCR. Check mixed documents for missing pages before saving.
+- Only public assets use browser caching. The homepage carries a provider-mode flag and release-specific asset URLs. Health, study data and PDF responses use no-store. PDF parsing stays in a time-limited subprocess. A mixed PDF lists pages with no selectable text. Review those pages before saving.
 - Run `python kesar_test.py --slow --touch 390` for an isolated mobile network simulation, or append `--live` for the public service. Use `python live_check.py --guides` to test just the two Cedar summaries with a privately configured local key. See [physical Android checks](MOBILE.md).
 - To recreate the captioned demo on Windows, install the development requirements, Chrome and FFmpeg. From the repository root, run `python record_demo.py` with available free quota and working internet. This uses the public app in a new profile. Review the generated answers and captions before sharing. The recording uses timed browser captures, removes wait time and holds each screen for reading. `python record_demo.py --export` re-encodes a completed capture without new AI requests.
+
+## Scans on Windows
+
+For a trusted, local image-only PDF, the optional [Read-Scan.ps1](Read-Scan.ps1) helper uses the built-in Windows OCR language installed on your computer. Run it from Windows PowerShell 5.1 in the checkout.
+
+```powershell
+.\Read-Scan.ps1 -Pdf 'C:\path\to\your-scan.pdf' -Language en-GB
+```
+
+Check the console text against the original before pasting into Add notes. The script renders one page at a time, limits the long edge to 2400 pixels, and makes no network requests. It accepts up to 40 pages and 5 MB. Standard pasted notes have no automatic PDF page links. Use only installed OCR languages. Image quality, layout and handwriting can affect recognition. Nothing extra is installed on Render.
+
+## Quiz checks
+
+All four generated options are checked before display. Common English and Hindi Gregorian dates are checked against month lengths and leap years, including Devanagari numerals. Unambiguous dates are normalized for duplicate detection. Ambiguous numeric dates are allowed when either order is possible. An invalid quiz can regenerate once within the shared time and call budget. A second invalid response is rejected. A plausible option can still be factually incorrect, so check the source and explanation.

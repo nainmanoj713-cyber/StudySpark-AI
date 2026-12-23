@@ -14,6 +14,7 @@ from threading import Lock
 
 import requests
 from dotenv import load_dotenv
+from quiz_choices import valid_choices
 from flask import Flask, request, abort
 from werkzeug.exceptions import HTTPException
 
@@ -119,7 +120,8 @@ def pdf():
         )
     if not notes:
         abort(422, "No selectable text found. Try a text PDF or paste your notes.")
-    return {"notes": notes, "pages": pages}
+    missing = [n for n, page in enumerate(pages, 1) if not page.strip()]
+    return {"notes": notes, "pages": pages, "emptyPages": missing}
 
 
 def words(line):
@@ -230,8 +232,7 @@ def valid(data, action, count):
             isinstance(q, dict)
             and all(string(q.get(k)) for k in ("topic", "question", "explanation"))
             and group(q.get("options"))
-            and len(q["options"]) == len(set(map(canonical, q["options"]))) == 4
-            and all(map(canonical, q["options"]))
+            and valid_choices(q["options"])
             and type(q.get("correct")) is int
             and 0 <= q["correct"] < 4
             for q in qs
@@ -531,7 +532,7 @@ def study(action):
         "text must copy source exactly when already in the target language. Otherwise translate only that passage, accurately and literally. Preserve digit sequences in order, including decimals. Keep spelled-out quantities as words. Never infer purpose or add definitions. Retain proper names of people, projects and experiments verbatim, even in Hindi. Never translate a name to a dictionary meaning. Water level is जल स्तर, not consumption. Never add page labels.",
         "chat": "Answer the last student question in a short complete sentence, using prior questions only for context. If unsupported return {answer:null,source:null}. Otherwise return {answer:string,source:string}. Use the shortest complete supporting sentence from the notes.",
         "quiz": f"Write {count} unique {level} MCQs prioritizing focus topics. {difficulty[level]} "
-        "Use distinct concepts, one unambiguous answer each. Check the zero-based correct index and explain why the chosen answer follows from the exact quotation. No all/none options. "
+        "Use distinct concepts, one unambiguous answer each. Check the zero-based correct index and explain why the chosen answer follows from the exact quotation. All options including distractors must be plausible. Use real Gregorian dates with named months, valid month lengths and leap years. Never use all/none options. "
         "When previous questions are provided in questions, ask about the same concepts from a new angle. Change the phrasing and distractors. Never copy an earlier question verbatim. "
         + "If focus is supplied reuse those exact topic names once each. Format {questions:[{question:string,options:four distinct strings,correct:zero-based integer,topic:short stable concept name,explanation:string citing notes}]}.",
     }
@@ -562,15 +563,20 @@ def study(action):
         count=count,
     )
     data = generate(instruction, payload)
+    can_retry = (
+        request.environ.get("generation_calls", 0) < 3
+        and request.environ.get("generation_deadline", float("inf")) - time.monotonic()
+        > 6
+    )
+    if action == "quiz" and not valid(data, action, count) and can_retry:
+        data = generate(
+            instruction
+            + " The previous quiz failed validation. Regenerate it with four distinct choices per question. Check every date, including wrong choices.",
+            payload,
+        )
     if action == "summary":
         guide = checked_guide(data, notes, lang)
-        if (
-            not guide
-            and request.environ.get("generation_calls", 0) < 3
-            and request.environ.get("generation_deadline", float("inf"))
-            - time.monotonic()
-            > 6
-        ):
+        if not guide and can_retry:
             guide = checked_guide(
                 generate(
                     instruction

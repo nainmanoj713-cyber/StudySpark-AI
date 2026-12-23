@@ -2,6 +2,23 @@
 
 Use a physical Android phone with current Chrome. Record model, OS, Chrome version, time and connection. Use a dedicated regular browser profile so existing study history stays untouched. Do not use incognito for the restart check.
 
+## Connect a phone to this Windows computer
+
+1. Use your own unlocked Android phone and a USB cable that supports data. Open Settings, then About phone. Tap Build number seven times and enter the phone PIN on the phone if asked. On Samsung look inside Software information. Search Settings for Developer options if the menu differs.
+2. Open Developer options, often under System. Enable USB debugging. Connect to the PC directly and keep the display unlocked. If necessary select File transfer in USB preferences.
+3. Open Chrome on the phone. On this computer open PowerShell and run the following from the project directory. The local copy of Google's [Platform Tools](https://developer.android.com/tools/releases/platform-tools) is excluded from Git.
+
+```powershell
+Set-Location -LiteralPath 'D:\StudySpark AI'
+& .\.venv\android\platform-tools\adb.exe devices
+```
+
+4. Accept the debugging fingerprint on the phone only if you trust this PC. Run the command again. A row ending in `device` means ready. For `unauthorized`, unlock and approve the prompt. For an empty list try another data cable or USB port and check the [manufacturer's Windows USB driver](https://developer.android.com/studio/run/oem-usb). Keep serial numbers and authorization details private.
+5. Open the [live website](https://studyspark-ai-y5dl.onrender.com/) in Chrome on your phone. In desktop Chrome open `chrome://inspect/#devices`, enable Discover USB devices, and look for the StudySpark tab. Inspection is optional. For assisted testing, reply **connected** with the phone unlocked and that tab open.
+6. After the checks below, disconnect and turn USB debugging off. Revoke USB debugging authorizations if this computer should no longer have access.
+
+## Run these tests
+
 1. Download [Kesar.pdf](https://github.com/nainmanoj713-cyber/StudySpark-AI/raw/refs/heads/main/Kesar.pdf) to Downloads. Open [StudySpark](https://studyspark-ai-y5dl.onrender.com/). Time first dashboard visibility and a reload separately.
 2. In portrait, open the menu and visit each of the eight views. Verify back navigation through the menu, both themes and both languages. Check Water Cycle changes to जल चक्र. Rotate to landscape, increase Chrome text size to 150%, and check for cut-off buttons and horizontal scrolling.
 3. Choose Add notes, import Kesar.pdf through Files and inspect both pages. Expect 12 April 2025, Mira, 37 mango and 14 lemon trees, six blue tanks, 250 litres each and Friday water levels. Save. Repeat separately with a scan containing only an image. Expect a readable-text warning.

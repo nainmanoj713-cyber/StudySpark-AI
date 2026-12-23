@@ -77,6 +77,17 @@ with sync_playwright() as pw:
     click("switch")
     click("p0")
     click("add")
+    mixed = io.BytesIO()
+    pdf = Canvas(mixed)
+    pdf.drawString(10, 500, "A readable page before a page with no text.")
+    pdf.showPage()
+    pdf.showPage()
+    pdf.save()
+    p.set_input_files(
+        "#file",
+        dict(name="mixed.pdf", mimeType="application/pdf", buffer=mixed.getvalue()),
+    )
+    p.locator("#scanNotice").filter(has_text="pages 2").wait_for()
     stream = io.BytesIO()
     c = Canvas(stream)
     c.drawString(10, 500, "This document contains a test sentence for StudySpark.")
@@ -87,6 +98,7 @@ with sync_playwright() as pw:
     )
     p.wait_for_selector("body:not(.busy) #notes")
     assert "document" in p.input_value("#notes")
+    assert p.locator("#scanNotice").is_hidden()
     p.fill("#title", "<img src=x onerror=alert(1)>")
     click("save")
     click("p1")

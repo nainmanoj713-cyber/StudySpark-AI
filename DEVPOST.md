@@ -22,7 +22,7 @@ A student studying an English document in Hindi can read an explanation in Hindi
 
 ## How I built it
 
-A Python Flask service extracts text page by page using PyPDF. Gemini 3.1 Flash-Lite selects study passages, translates them when needed and generates answers and multiple-choice questions through a server-side REST integration. A temporary overload can trigger a retry using Gemini 3.5 Flash-Lite. The server requests structured JSON, validates answer indexes, rejects duplicate choices after normalization and checks quotations against the notes. Each study guide item carries its own source passage. A quotation gets a page number only when it matches exactly one extracted page.
+A Python Flask service extracts text page by page using PyPDF. Gemini 3.1 Flash-Lite selects study passages, translates them when needed and generates answers and multiple-choice questions through a server-side REST integration. A temporary overload can trigger a retry using Gemini 3.5 Flash-Lite. The server requests structured JSON, validates answer indexes, rejects duplicate choices and checks calendar dates in both correct and incorrect options and checks quotations against the notes. Each study guide item carries its own source passage. A quotation gets a page number only when it matches exactly one extracted page.
 
 HTML, CSS and JavaScript handle the responsive interface. The browser scores answers and stores revision history locally. Separate English and Hindi study guides are tied to the note, content and generation mode. The deployed service uses Gunicorn on Render Free. Icons come from Lucide and the Latin typeface is Plus Jakarta Sans. The regression tools include Playwright, ReportLab and Pillow.
 
@@ -40,11 +40,11 @@ A correct-looking quotation is only part of the check. A student still needs to 
 
 ## Responsible AI and limitations
 
-The browser saves notes, summaries and attempts on the device. The server processes uploads. In Gemini mode the selected notes and relevant questions, answers or practice topics go to Google. Use non-sensitive material. Scanned pages need OCR elsewhere. Model outputs can contain mistakes or inconsistent topic labels. Free hosting can take time to wake, and free model quotas may limit generation. An explicitly labeled demo mode uses excerpts, keyword search and missing-word questions when no key is configured.
+The browser saves notes, summaries and attempts on the device. The server processes uploads. In Gemini mode the selected notes and relevant questions, answers or practice topics go to Google. Use non-sensitive material. The web app warns about missing text in mixed PDFs. A separate Windows OCR helper can extract text from scans locally for review and pasting. Model outputs can contain mistakes or inconsistent topic labels. Free hosting can take time to wake, and free model quotas may limit generation. An explicitly labeled demo mode uses excerpts, keyword search and missing-word questions when no key is configured.
 
 ## What's next
 
-Test delayed recall with consenting students, improve matching between equivalent topics across languages, and add accessible OCR for scanned handouts. No learning gains or usage statistics are claimed.
+Test delayed recall with consenting students, improve matching between equivalent topics across languages, and explore accessible in-browser OCR for scanned handouts. No learning gains or usage statistics are claimed.
 
 ## AI-assisted development disclosure
 
@@ -56,7 +56,7 @@ This is a solo project. I used OpenAI Codex extensively for design, coding, debu
 
 [Dashboard](screenshots/release-00.png) · [Hindi guide on mobile](screenshots/cedar-Hindi.png) · [Cited answer](screenshots/release-07.png) · [Missing information](screenshots/release-09.png) · [Quiz feedback](screenshots/release-13.png) · [Study plan](screenshots/release-mobile-14.png) · [Analytics](screenshots/release-18.png)
 
-The video uses browser captures of the deployed application with genuine Gemini replies. The recording script automates the inputs, deliberately gets the first question wrong and selects the returned correct choices for the rest. It holds screens for readability and omits network waits, one failed request and intermediate quiz screens. The video illustrates the workflow, not a student's actual learning outcome.
+The video uses browser captures of the deployed application with genuine Gemini replies. The recording script automates the inputs, deliberately gets the first question wrong and selects the returned correct choices for the rest. It holds screens for readability and omits network waits, any failed requests and intermediate quiz screens. The video illustrates the workflow, not a student's actual learning outcome.
 
 ## Demonstration script · 2 minutes 40 seconds
 

@@ -250,3 +250,74 @@ class Tests(unittest.TestCase):
                 self.assertIn("frame-ancestors", res.headers["Content-Security-Policy"])
         with self.client.get("/static/style.css?v=1") as res:
             self.assertIn("max-age", res.headers["Cache-Control"])
+
+    def test_calendar_choices(self):
+        from quiz_choices import valid_choices
+
+        for bad in [
+            "37 April 2025",
+            "३१ अप्रैल २०२५",
+            "अप्रैल ३७, २०२५",
+            "29 Feb 1900",
+            "February 30th, 2024",
+            "31 September",
+            "2025-02-29",
+            "31/04/2025",
+            "13/13/2025",
+            "0 January 2024",
+        ]:
+            self.assertFalse(valid_choices(["A", "B", "C", bad]), bad)
+        self.assertTrue(
+            valid_choices(["29 Feb 2000", "July 31, 2025", "31/12/2025", "2024-02-29"])
+        )
+        self.assertTrue(
+            valid_choices(["37 trees", "14 lemon trees", "250 litres", "April 2025"])
+        )
+        self.assertFalse(valid_choices(["12 April 2025", "१२ अप्रैल २०२५", "a", "b"]))
+        self.assertFalse(valid_choices(["2025-04-12", "April 12, 2025", "a", "b"]))
+
+    @patch.object(app, "KEY", "test")
+    @patch("app.generate")
+    def test_bad_distractor_retry(self, generate):
+        source = "The Kesar garden project began on 12 April 2025."
+
+        def quiz(distractor):
+            return dict(
+                questions=[
+                    dict(
+                        question="When did it start?",
+                        topic="Start date",
+                        explanation=source,
+                        source=source,
+                        correct=0,
+                        options=[
+                            "12 April 2025",
+                            "14 April 2025",
+                            distractor,
+                            "12 March 2025",
+                        ],
+                    )
+                ]
+            )
+
+        bad = quiz("37 April 2025")
+        good = quiz("17 April 2025")
+        generate.side_effect = [bad, good, bad, bad]
+        self.assertEqual(self.post("quiz", notes=source, count=1).json, good)
+        self.assertEqual(self.post("quiz", notes=source, count=1).status_code, 502)
+        self.assertEqual(generate.call_count, 4)
+
+    def test_mixed_pdf_pages(self):
+        stream = io.BytesIO()
+        pdf = Canvas(stream)
+        pdf.drawString(20, 500, notes)
+        pdf.showPage()
+        pdf.showPage()
+        pdf.drawString(20, 500, "Final page")
+        pdf.save()
+        stream.seek(0)
+        r = self.client.post(
+            "/pdf", data={"file": (stream, "mixed.pdf")}, headers=headers
+        )
+        self.assertEqual(r.json["emptyPages"], [2])
+        self.assertEqual(r.json["pages"][2], "Final page")
