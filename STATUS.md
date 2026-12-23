@@ -2,7 +2,19 @@
 
 [Public app](https://studyspark-ai-y5dl.onrender.com/) · [Release identifier](https://studyspark-ai-y5dl.onrender.com/health) · [Test input](Kesar.pdf) · [Devpost story and 160-second script](DEVPOST.md)
 
-## Live release 9fd62d9 · 23 December 2026
+## Android Emulator verification · 23 December 2026
+
+[Render Free release 499defa](https://github.com/nainmanoj713-cyber/StudySpark-AI/commit/499defad26773f9b09e6e3d268509b3e378f1edc) · [Emulator replay instructions](MOBILE.md) · [Test transcript](android-results.txt)
+
+The public health endpoint returned revision `499defad2677` with AI enabled. The test used Google's Android Emulator, Android 15 API 35 on Spark35, Chrome 124.0.6367.219, 720 × 1440 at 320 dpi and a 360 CSS pixel portrait viewport. Android reported version 15 via ADB. Chrome's reduced user agent reported Android 10. No physical device or TalkBack testing was performed.
+
+- Before release, [Android Downloads](screenshots/android-picker.png) opened the [two-page Kesar draft](screenshots/android-import.png). The automated replay on the new release supplied the same PDF to Chrome's file input and asserted exact text on both pages. Chrome touch events covered the [dashboard](screenshots/android-dashboard.png), menu and [dark theme](screenshots/android-dark.png).
+- The earlier public Hindi guide failed verification with HTTP 502. One early Chrome process also exited. A local Gemini response reproduced a false rejection of “250 litres” embedded in Hindi. The precise rejected public response was unavailable. Numeric English litre and millilitre tokens are now translated before measurement checks. The new regression failed on the prior code and passed after the change. All 17 unit tests and the browser, audit, four-width Kesar and throttled 390 px touch suites passed locally with controlled responses.
+- Live [English](screenshots/android-English.png) and [Hindi](screenshots/android-Hindi.png) guides passed after one Gemini timeout and a retry in Hindi. Switching languages restored each guide and the correct sample. English proper names and some English date wording remained in Hindi.
+- Verified all five keys against the PDF. The [4/5 result](screenshots/android-results.png) led to a [one-topic revision plan](screenshots/android-plan.png) for the missed start date. Gemini repeated the question wording. Answering 12 April 2025 cleared it. After refresh, [English analytics](screenshots/android-progress.png) and [Hindi analytics](screenshots/android-progress-hi.png) showed 80% for the first attempt, 83.33% overall (5/6) and 90% as the average of 80% and 100%.
+- In both languages the assistant cited 37 mango trees on page 1 and Friday on page 2 ([English](screenshots/android-source.png), [Hindi](screenshots/android-source-hi.png)). The budget question had no answer and no citation in [English](screenshots/android-unknown.png) or [Hindi](screenshots/android-unknown-hi.png). The English budget request needed one retry after a timeout. The replay ended with PASS Live Gemini.
+
+## Previous release 9fd62d9 · 23 December 2026
 
 [Deployed code](https://github.com/nainmanoj713-cyber/StudySpark-AI/commit/9fd62d97ff9c8efd458694f5f1ac7dd80547c792) · [Refreshed MP4](StudySpark-Demo.mp4) · [Phone connection steps](MOBILE.md) · [Offline OCR instructions](README.md#scans-on-windows)
 
@@ -12,7 +24,7 @@ Render Free served revision 9fd62d97ff9c with AI enabled. No URL or plan change.
 - All 16 Flask tests passed, including leap years, Hindi dates, duplicate date forms, failed regenerations and mixed PDFs. The Chrome suites passed for desktop, responsive views, both themes, stale data, recovery, prior history and a complete local Kesar run at 1440, 320, 390 and 768 px. A separate throttled touch run used 390 px. Local browser checks use controlled replies.
 - In the refreshed public recording, the two Kesar pages were extracted. Both [English](screenshots/release-03.png) and [Hindi](screenshots/release-05.png) guides contained all six source sentences or their translations. The [Hindi assistant](screenshots/release-07.png) cited Friday on page 2. The missing budget got [no invented answer](screenshots/release-09.png). Verified all five answer keys and the retry against the notes. Date choices in the new retry are April 10, 12, 15 and 20 of 2025. The study plan included just the missed start date and cleared on a correct retry. [Analytics after refresh](screenshots/release-18.png) showed 80%, 83.33% (5/6) and a 90% average attempt score.
 - All eight public views fit simulated touch widths of 320, 390 and 768 px. Mixed-page upload showed a [Hindi warning for page 2](screenshots/scan-warning-hi.png). A scan-only PDF returned HTTP 422 without overwriting the previous draft. Windows OCR read both sentences in a locally generated two-page English image-only PDF, including 37 mango trees and 250 litres. This computer had only en-GB OCR installed. The optional helper runs outside Render. Proofread its output before pasting. There is no hosted OCR or inferred PDF page reference for pasted text.
-- ADB listed no connected phone. These tests used desktop Chrome and touch emulation. Physical Android, the native file picker and TalkBack are unverified.
+- ADB listed no connected phone. These tests used desktop Chrome and touch emulation. That earlier run did not test the native picker, physical Android or TalkBack.
 - The new public demo decoded end to end as H.264 at 1440 × 810, 1,600 frames and exactly 160 seconds. Reviewed a frame from each of the 20 scenes and checked all captions against the draft and SRT. English captions are burned in. There is no audio track.
 
 ### Public slow-network follow-up

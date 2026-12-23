@@ -1,0 +1,28 @@
+Android Emulator Spark35 | 2026-12-23 | Render 499defad2677
+ADB display size refers to the virtual screen. Assistant indices 0, 6, 3 indicate mangoes, budget and weekday. Language flags 0 and 1 indicate English and Hindi.
+
+Android 15
+Physical size: 720x1440
+Chrome 124.0.6367.219 Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36
+Width 360
+PASS Android navigation and dark mode
+PDF verified
+English {'concepts': ['The team planted 37 mango trees and 14 lemon trees.', 'The team used six blue water tanks.', 'Each tank held 250 litres.'], 'evidence': {'concepts': ['The team planted 37 mango trees and 14 lemon trees.', 'The team used six blue water tanks.', 'Each tank held 250 litres.'], 'revision': ['The project leader was Mira.', 'Students measured water levels every Friday.']}, 'revision': ['The project leader was Mira.', 'Students measured water levels every Friday.'], 'source': 'The Kesar garden project began on 12 April 2025.', 'summary': 'The Kesar garden project began on 12 April 2025.'}
+504 retry summary Gemini timed out. Try shorter notes.
+Hindi {'concepts': ['टीम ने 37 आम के पेड़ और 14 नींबू के पेड़ लगाए।', 'परियोजना प्रमुख Mira थीं।', 'टीम ने छह नीले पानी के टैंकों का उपयोग किया।'], 'evidence': {'concepts': ['The team planted 37 mango trees and 14 lemon trees.', 'The project leader was Mira.', 'The team used six blue water tanks.'], 'revision': ['Each tank held 250 litres.', 'Students measured water levels every Friday.']}, 'revision': ['प्रत्येक टैंक में 250 लीटर पानी आता था।', 'छात्र हर शुक्रवार को जल स्तर मापते थे।'], 'source': 'The Kesar garden project began on 12 April 2025.', 'summary': 'Kesar garden परियोजना 12 April 2025 को शुरू हुई।'}
+Cache switching passed
+On what date did the Kesar garden project officially commence? 12 April 2025 The Kesar garden project began on 12 April 2025.
+How many mango trees were planted by the team at the Kesar garden? 37 The team planted 37 mango trees and 14 lemon trees.
+Who served as the project leader for the Kesar garden initiative? Mira The project leader was Mira.
+What was the individual capacity of each blue water tank used by the team? 250 litres Each tank held 250 litres.
+On which day of the week did the students record water level measurements? Friday Students measured water levels every Friday.
+Retry On what date did the Kesar garden project officially commence? 12 April 2025
+Score, plan, retry and refresh passed
+0 0 The team planted 37 mango trees. The team planted 37 mango trees and 14 lemon trees.
+0 1 आम के 37 पेड़ लगाए गए। The team planted 37 mango trees and 14 lemon trees.
+504 retry ask Gemini timed out. Try shorter notes.
+6 0 I couldn't find an answer in these notes. None
+6 1 नोट्स में उत्तर नहीं मिला। None
+3 0 Water levels were measured every Friday. Students measured water levels every Friday.
+3 1 विद्यार्थियों द्वारा जल स्तर हर शुक्रवार को मापा गया था। Students measured water levels every Friday.
+PASS Live Gemini
