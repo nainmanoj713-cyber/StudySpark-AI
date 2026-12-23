@@ -2,9 +2,26 @@
 
 [Public app](https://studyspark-ai-y5dl.onrender.com/) · [Release identifier](https://studyspark-ai-y5dl.onrender.com/health) · [Test input](Kesar.pdf) · [Devpost story and 160-second script](DEVPOST.md)
 
-## Release 550271d · 21 December 2026
+## Live release 9fd62d9 · 23 December 2026
 
-The existing Render Free service reported [550271d1acc0](https://github.com/nainmanoj713-cyber/StudySpark-AI/commit/550271d1acc087ac903831a08eb16eadb075d6db) at /health with AI configured. The later commit updates evidence, recording and test scripts only. [Captioned MP4](StudySpark-Demo.mp4) · [English transcript](StudySpark-Demo.srt) · [Android checklist](MOBILE.md).
+[Deployed code](https://github.com/nainmanoj713-cyber/StudySpark-AI/commit/9fd62d97ff9c8efd458694f5f1ac7dd80547c792) · [Refreshed MP4](StudySpark-Demo.mp4) · [Phone connection steps](MOBILE.md) · [Offline OCR instructions](README.md#scans-on-windows)
+
+Render Free served revision 9fd62d97ff9c with AI enabled. No URL or plan change. The participant confirmed the December 25 deadline and will submit personally.
+
+- Replayed the previous 37 April 2025 response. The old validator accepted it and the new one rejected it. All four choices are checked for duplicates and common Gregorian date errors before display. One regeneration is possible within existing time and call limits. A second failed validation returns an error. This check does not prove the meaning of every distractor or resolve ambiguous numeric date orders.
+- All 16 Flask tests passed, including leap years, Hindi dates, duplicate date forms, failed regenerations and mixed PDFs. The Chrome suites passed for desktop, responsive views, both themes, stale data, recovery, prior history and a complete local Kesar run at 1440, 320, 390 and 768 px. A separate throttled touch run used 390 px. Local browser checks use controlled replies.
+- In the refreshed public recording, the two Kesar pages were extracted. Both [English](screenshots/release-03.png) and [Hindi](screenshots/release-05.png) guides contained all six source sentences or their translations. The [Hindi assistant](screenshots/release-07.png) cited Friday on page 2. The missing budget got [no invented answer](screenshots/release-09.png). Verified all five answer keys and the retry against the notes. Date choices in the new retry are April 10, 12, 15 and 20 of 2025. The study plan included just the missed start date and cleared on a correct retry. [Analytics after refresh](screenshots/release-18.png) showed 80%, 83.33% (5/6) and a 90% average attempt score.
+- All eight public views fit simulated touch widths of 320, 390 and 768 px. Mixed-page upload showed a [Hindi warning for page 2](screenshots/scan-warning-hi.png). A scan-only PDF returned HTTP 422 without overwriting the previous draft. Windows OCR read both sentences in a locally generated two-page English image-only PDF, including 37 mango trees and 250 litres. This computer had only en-GB OCR installed. The optional helper runs outside Render. Proofread its output before pasting. There is no hosted OCR or inferred PDF page reference for pasted text.
+- ADB listed no connected phone. These tests used desktop Chrome and touch emulation. Physical Android, the native file picker and TalkBack are unverified.
+- The new public demo decoded end to end as H.264 at 1440 × 810, 1,600 frames and exactly 160 seconds. Reviewed a frame from each of the 20 scenes and checked all captions against the draft and SRT. English captions are burned in. There is no audio track.
+
+### Public slow-network follow-up
+
+The 390 px public touch session used 350 ms latency and constrained bandwidth. The Hindi summary needed one retry after HTTP 502. Both guides loaded and language switching restored the correct results. All six assistant checks passed. Both languages returned 37 mango trees on page 1 and Friday on page 2, and declined the missing budget. The five-question score, one-topic revision, correct retry and [saved results](screenshots/touch-390-progress.png) passed. Intermittent provider errors and cold starts remain possible.
+
+## Historical release 550271d · 21 December 2026
+
+At the earlier audit the Render Free service reported [550271d1acc0](https://github.com/nainmanoj713-cyber/StudySpark-AI/commit/550271d1acc087ac903831a08eb16eadb075d6db) at /health with AI configured. Screenshots and video at the current paths have since been refreshed. [Captioned MP4](StudySpark-Demo.mp4) · [English transcript](StudySpark-Demo.srt) · [Android checklist](MOBILE.md).
 
 ### Public Gemini checks
 
@@ -19,7 +36,7 @@ In clean Chrome sessions I compared every displayed overview, key concept and re
 
 All 21 displayed items in this small sample matched their source. Coverage was 20/22 sentence-language pairs. Both Kesar guides omitted the line about six blue tanks. They retained 250 litres per tank, Mira, 12 April 2025, 37 mango trees, 14 lemon trees and Friday water **levels**. Neither invented a purpose. Cedar preserved the experiment name, tray identifiers, 17 bean seeds, 29 pea seeds, 40 millilitres daily, darkness for tray A and six hours of light for tray B. Earlier local runs produced a literal translation of Cedar, validation rejections and repeated provider 503s. These results describe the four returned public guides, not availability or general accuracy.
 
-The [Hindi answer](screenshots/release-07.png) cited Friday on page 2. The [English budget question](screenshots/release-09.png) returned no answer and no invented source. Five quiz keys (date, mango count, leader, volume and weekday) plus the one retry key agreed with the PDF. One incorrect distractor was an impossible date, 37 April. The demo deliberately missed the first item. The [review plan](screenshots/release-mobile-14.png) contained only the date. Correcting it cleared the plan after reload. [Analytics](screenshots/release-18.png) showed 80% first attempt, 83.33% overall (5/6), and 90% mean attempt score. One public summary action returned 503 before a subsequent request succeeded. The video omits this wait and failed request.
+The [Hindi answer](screenshots/release-07.png) cited Friday on page 2. The [English budget question](screenshots/release-09.png) returned no answer and no invented source. Five quiz keys (date, mango count, leader, volume and weekday) plus the one retry key agreed with the PDF. One incorrect distractor was an impossible date, 37 April. The demo deliberately missed the first item. The [review plan](screenshots/release-mobile-14.png) contained only the date. Correcting it cleared the plan after reload. [Analytics](screenshots/release-18.png) showed 80% first attempt, 83.33% overall (5/6), and 90% mean attempt score. One public summary action returned 503 before a subsequent request succeeded. This refers to the older video.
 
 ### Additional live touch run
 
@@ -90,7 +107,7 @@ The second production run verified both summaries, language-specific cache reuse
 
 ## Earlier public release ee4302b
 
-The existing Render Free service reported ee4302bdbacb. A fresh Chrome profile imported the two-page PDF and generated guides in both languages. Switching back recovered each guide. The first Hindi overview retained some English nouns and the first retry repeated the question. Follow-up changes give explicit Devanagari instructions and supply the missed question for rephrasing.
+At the earlier audit the Render Free service reported ee4302bdbacb. A fresh Chrome profile imported the two-page PDF and generated guides in both languages. Switching back recovered each guide. The first Hindi overview retained some English nouns and the first retry repeated the question. Follow-up changes give explicit Devanagari instructions and supply the missed question for rephrasing.
 
 | Prompt | English result | Hindi result | Evidence |
 |---|---|---|---|
@@ -114,6 +131,6 @@ Show the source-backed retry first, then the missing budget answer and language 
 
 The [prize listing](https://slayy-hacks.devpost.com/) describes a $500 Best Beginner Hack for the highest scoring project made entirely by first-time hackathon participants. The eligibility panel also lists students above the legal age of majority in their country, geographic restrictions and no companies or professional organizations. Solo participation is permitted. The participant reports this is their first hackathon and they are competing solo. Personal eligibility still needs confirmation.
 
-The [schedule](https://slayy-hacks.devpost.com/details/dates) lists December 25, 2026 at 5 pm EST and judging December 26–30. The overview header matches, but its narrative and the rules state December 7. The overview also directs participants to the displayed Devpost time. A formal extension has not been established. Confirm with the organizer before relying on either date.
+The participant confirmed the [December 25, 2026 deadline](https://slayy-hacks.devpost.com/details/dates).
 
 No Devpost entry has been submitted. No paid service was activated. The participant retains final review and submission.

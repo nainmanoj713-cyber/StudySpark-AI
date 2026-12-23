@@ -56,7 +56,7 @@ This is a solo project. I used OpenAI Codex extensively for design, coding, debu
 
 [Dashboard](screenshots/release-00.png) · [Hindi guide on mobile](screenshots/cedar-Hindi.png) · [Cited answer](screenshots/release-07.png) · [Missing information](screenshots/release-09.png) · [Quiz feedback](screenshots/release-13.png) · [Study plan](screenshots/release-mobile-14.png) · [Analytics](screenshots/release-18.png)
 
-The video uses browser captures of the deployed application with genuine Gemini replies. The recording script automates the inputs, deliberately gets the first question wrong and selects the returned correct choices for the rest. It holds screens for readability and omits network waits, any failed requests and intermediate quiz screens. The video illustrates the workflow, not a student's actual learning outcome.
+The video uses browser captures of the deployed application with genuine Gemini replies. The recording script automates the inputs, deliberately gets the first question wrong and selects the returned correct choices for the rest. It holds screens for readability and omits network waits and intermediate quiz screens. The video demonstrates the workflow. It does not measure student learning.
 
 ## Demonstration script · 2 minutes 40 seconds
 
