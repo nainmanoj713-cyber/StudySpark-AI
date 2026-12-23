@@ -1,6 +1,6 @@
 """Run locally with isolated fixtures. --live targets the existing Render app."""
 
-import io, sys, re, time, json, threading
+import io, sys, re, time, json, threading, subprocess
 from pathlib import Path
 from reportlab.pdfgen.canvas import Canvas
 from playwright.sync_api import sync_playwright
@@ -8,6 +8,41 @@ from werkzeug.serving import make_server
 import app
 
 LIVE = "--live" in sys.argv
+ANDROID = "--android" in sys.argv
+if ANDROID:
+    if not LIVE:
+        raise SystemExit(
+            "--android requires --live and a dedicated running Spark35 emulator"
+        )
+
+    def adb(*args):
+        return subprocess.check_output(
+            [
+                str(Path(".venv/android/platform-tools/adb.exe").resolve()),
+                "-s",
+                "emulator-5576",
+                *args,
+            ],
+            timeout=30,
+        )
+
+    if adb(
+        "shell", "getprop", "ro.kernel.qemu"
+    ).strip() != b"1" or b"Spark35" not in adb("emu", "avd", "name"):
+        raise SystemExit("Expected Spark35 emulator on port 5576")
+    print(
+        "Android",
+        adb("shell", "getprop", "ro.build.version.release").decode().strip(),
+        flush=True,
+    )
+    print(adb("shell", "wm", "size").decode().strip(), flush=True)
+    port = (
+        adb("forward", "tcp:0", "localabstract:chrome_devtools_remote").decode().strip()
+    )
+    import atexit
+
+    atexit.register(adb, "forward", "--remove", "tcp:" + port)
+
 pages = [
     [
         "The Kesar garden project began on 12 April 2025.",
@@ -132,18 +167,41 @@ if not LIVE:
 
 with sync_playwright() as pw:
     real = LIVE or "--gemini" in sys.argv
-    b = pw.chromium.launch(channel="chrome")
-    for width in [int(v) for v in sys.argv if v.isdigit()] or [1440, 320, 390, 768]:
+    if ANDROID:
+        b = pw.chromium.connect_over_cdp(
+            "http://127.0.0.1:" + port, no_defaults=True, timeout=30000
+        )
+        p = next(
+            page
+            for page in b.contexts[0].pages
+            if page.url.startswith(url)
+            and page.evaluate("document.visibilityState === 'visible'")
+        )
+        if "--reset-emulator-test" in sys.argv:
+            p.evaluate("localStorage.removeItem('spark')")
+            p.reload(timeout=120000)
+        print("Chrome", b.version, p.evaluate("navigator.userAgent"), flush=True)
+        assert (
+            "Android" in p.evaluate("navigator.userAgent")
+            and p.evaluate("navigator.maxTouchPoints") > 0
+        )
+        widths = [p.evaluate("innerWidth")]
+        android_cdp = p.context.new_cdp_session(p)
+    else:
+        b = pw.chromium.launch(channel="chrome")
+        widths = [int(v) for v in sys.argv if v.isdigit()] or [1440, 320, 390, 768]
+    for width in widths:
         if not LIVE:
             app.calls.clear()
         print("Width", width, flush=True)
         touch = "--touch" in sys.argv
-        p = b.new_page(
-            viewport=dict(width=width, height=844 if touch else 1000),
-            device_scale_factor=2 if touch else 1.5,
-            has_touch=touch,
-            is_mobile=touch,
-        )
+        if not ANDROID:
+            p = b.new_page(
+                viewport=dict(width=width, height=844 if touch else 1000),
+                device_scale_factor=2 if touch else 1.5,
+                has_touch=touch,
+                is_mobile=touch,
+            )
         if "--slow" in sys.argv:
             cdp = p.context.new_cdp_session(p)
             cdp.send("Network.enable")
@@ -156,7 +214,27 @@ with sync_playwright() as pw:
                     uploadThroughput=40000,
                 ),
             )
-        p.set_default_timeout(15000)
+        p.set_default_timeout(40000 if ANDROID else 15000)
+
+        def press(control):
+            if ANDROID:
+                control.scroll_into_view_if_needed()
+                p.wait_for_timeout(400)
+                box = control.bounding_box()
+                point = dict(
+                    x=box["x"] + box["width"] / 2, y=box["y"] + box["height"] / 2
+                )
+                for event, points in [("touchStart", [point]), ("touchEnd", [])]:
+                    android_cdp.send(
+                        "Input.dispatchTouchEvent",
+                        {"type": event, "touchPoints": points},
+                    )
+                p.wait_for_timeout(500)
+            elif touch:
+                control.tap()
+            else:
+                control.click()
+
         errors = []
         p.on("pageerror", lambda e: errors.append(str(e)))
 
@@ -167,17 +245,28 @@ with sync_playwright() as pw:
                 control = p.locator(f"aside [data-do={act}]")
             else:
                 control = p.locator(f'[data-do="{act}"]').first
-            if touch:
-                control.tap()
-            else:
-                control.click()
+            press(control)
 
         def shot(name):
             assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"), (
                 width,
                 name,
             )
-            if LIVE:
+            if ANDROID:
+                if name in (
+                    "English",
+                    "Hindi",
+                    "source",
+                    "source-hi",
+                    "unknown",
+                    "unknown-hi",
+                ):
+                    p.evaluate("window.scrollTo(0,document.body.scrollHeight)")
+                p.wait_for_timeout(700)
+                Path("screenshots/android-" + name + ".png").write_bytes(
+                    adb("exec-out", "screencap", "-p")
+                )
+            elif LIVE:
                 p.mouse.move(1, 1)
                 p.evaluate("window.scrollTo(0,0)")
                 p.wait_for_timeout(350)
@@ -194,7 +283,17 @@ with sync_playwright() as pw:
                 lambda r: r.request.method == "POST", timeout=65000
             ) as resp:
                 if action == "add":
-                    p.set_input_files("#file", "Kesar.pdf")
+                    if ANDROID:
+                        p.set_input_files(
+                            "#file",
+                            dict(
+                                name="Kesar.pdf",
+                                mimeType="application/pdf",
+                                buffer=Path("Kesar.pdf").read_bytes(),
+                            ),
+                        )
+                    else:
+                        p.set_input_files("#file", "Kesar.pdf")
                 else:
                     click(action)
             r = resp.value
@@ -205,7 +304,7 @@ with sync_playwright() as pw:
                 and retry_timeout
                 and not r.headers.get("retry-after")
             ):
-                print(r.status, "retry", action, flush=True)
+                print(r.status, "retry", action, data.get("error"), flush=True)
                 p.wait_for_selector("body:not(.busy)")
                 return perform(action, False)
             if r.status != 200:
@@ -213,7 +312,8 @@ with sync_playwright() as pw:
             p.wait_for_selector("body:not(.busy)")
             return data
 
-        p.goto(url, timeout=120000)
+        if not ANDROID:
+            p.goto(url, timeout=120000)
         p.wait_for_selector(".hero")
         assert p.inner_text(".badge") == "Gemini AI"
         assert "Water Cycle" in p.inner_text("#view")
@@ -226,6 +326,15 @@ with sync_playwright() as pw:
             "#view"
         )
         shot("dashboard")
+        if ANDROID:
+            click("theme")
+            assert p.locator("body.dark").count()
+            shot("dark")
+            click("theme")
+            for screen in [1, 7, 0]:
+                click("p" + str(screen))
+                assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            print("PASS Android navigation and dark mode", flush=True)
         click("add")
         result = perform("add")
         assert result["pages"] == ["\n".join(lines) for lines in pages]
@@ -265,7 +374,7 @@ with sync_playwright() as pw:
         click("p6")
         assert p.locator("details").count() == 1
         assert qs[0]["topic"] in p.inner_text("#view")
-        p.locator("summary").click()
+        press(p.locator("summary"))
         shot("plan")
         retry = perform(p.locator("[data-do^=practice]").get_attribute("data-do"))[
             "questions"
@@ -316,7 +425,7 @@ with sync_playwright() as pw:
                     assert pages[f[4]][f[5]] in data["source"] and (
                         f"पृष्ठ {f[4]+1}" if hi else f"Page {f[4]+1}"
                     ) in p.inner_text(".response")
-                    p.locator(".response summary").click()
+                    press(p.locator(".response summary"))
                     if idx == 3:
                         shot("source-hi" if hi else "source")
                 else:
@@ -325,5 +434,7 @@ with sync_playwright() as pw:
                 click("switch")
         assert not errors, errors
         print("PASS", "Live Gemini" if real else "Local fixtures", flush=True)
-        p.close()
-    b.close()
+        if not ANDROID:
+            p.close()
+    if not ANDROID:
+        b.close()

@@ -364,6 +364,15 @@ def checked_guide(raw, notes, lang):
             return
         if lang == "English" and not re.search("[A-Za-z]", text):
             return
+        # Gemini sometimes retains English units in a Hindi translation.
+        # Translate only numeric unit tokens, then verify against the source below.
+        if lang == "Hindi" and not hindi(quote):
+            text = re.sub(
+                r"(?<=\d)\s+(milli)?lit(?:er|re)s?\b",
+                lambda m: " मिलीलीटर" if m[1] else " लीटर",
+                text,
+                flags=re.I,
+            )
         # Reject changed measurements or explicitly invented page references.
         pairs = [
             (r"\bwater levels?\b", "जल ?स्तर|(?:पानी|जल) (?:का|के) स्तर"),
@@ -529,7 +538,7 @@ def study(action):
         abort(400, "Add more detail or request fewer questions.")
     prompt = {
         "summary": "Select a short overview passage, then key concepts and revision facts from the notes. For each, source is a complete verbatim sentence or contiguous passage (8-1200 characters) including its full context and qualifiers. Select distinct passages where possible. Cover key names, quantities, dates, units and actions. "
-        "text must copy source exactly when already in the target language. Otherwise translate only that passage, accurately and literally. Preserve digit sequences in order, including decimals. Keep spelled-out quantities as words. Never infer purpose or add definitions. Retain proper names of people, projects and experiments verbatim, even in Hindi. Never translate a name to a dictionary meaning. Water level is जल स्तर, not consumption. Never add page labels.",
+        "text must copy source exactly when already in the target language. Otherwise translate only that passage, accurately and literally. Preserve digit sequences in order, including decimals. Keep spelled-out quantities as words. Never infer purpose or add definitions. Retain proper names of people, projects and experiments verbatim, even in Hindi. Never translate a name to a dictionary meaning. In Hindi translate litres as लीटर and millilitres as मिलीलीटर. Water level is जल स्तर, not consumption. Never add page labels.",
         "chat": "Answer the last student question in a short complete sentence, using prior questions only for context. If unsupported return {answer:null,source:null}. Otherwise return {answer:string,source:string}. Use the shortest complete supporting sentence from the notes.",
         "quiz": f"Write {count} unique {level} MCQs prioritizing focus topics. {difficulty[level]} "
         "Use distinct concepts, one unambiguous answer each. Check the zero-based correct index and explain why the chosen answer follows from the exact quotation. All options including distractors must be plausible. Use real Gregorian dates with named months, valid month lengths and leap years. Never use all/none options. "

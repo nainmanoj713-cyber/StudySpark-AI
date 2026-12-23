@@ -173,6 +173,25 @@ class Tests(unittest.TestCase):
         clock.return_value += 61
         self.assertEqual(send("192.0.2.1").status_code, 200)
 
+    def test_hindi_translated_unit(self):
+        def check(source, text):
+            item = dict(source=source, text=text)
+            raw = dict(overview=item, concepts=[item], revision=[item])
+            return app.checked_guide(raw, source, "Hindi")
+
+        source = "Each tank held 250 litres."
+        result = check(source, "प्रत्येक टैंक में 250 litres पानी आता था।")
+        self.assertIsNotNone(result)
+        self.assertEqual(result["summary"], "प्रत्येक टैंक में 250 लीटर पानी आता था।")
+        self.assertEqual(result["source"], source)
+        self.assertIsNone(check(source, "टैंक में 250 millilitres थे।"))
+        self.assertIsNone(check(source, "टैंक में 25 liters थे।"))
+        self.assertIsNone(check(source, "Each tank held 250 litres."))
+        self.assertEqual(
+            check("It held 250 milliliters.", "इसमें 250 milliliters थे।")["summary"],
+            "इसमें 250 मिलीलीटर थे।",
+        )
+
     def test_evidence_and_measurements(self):
         quote = "Students measured water levels every Friday."
         source = quote + " Each tank held 250 litres."

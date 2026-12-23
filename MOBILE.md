@@ -1,5 +1,34 @@
 # Android acceptance checklist
 
+## Android Emulator · Spark35
+
+Use the dedicated Android 15 Google Play x86_64 virtual device on this Windows workstation. The Google Android Emulator and SDK sit under the ignored `.venv/android` directory. This is emulator testing. The commands assume the existing local AVD and a project environment with Playwright installed. From the repository root in PowerShell, start the emulator in one terminal.
+
+```powershell
+$env:ANDROID_HOME = (Resolve-Path .venv/android).Path
+$env:ANDROID_AVD_HOME = "$env:ANDROID_HOME\avd"
+$env:ANDROID_EMULATOR_HOME = "$env:ANDROID_HOME\user"
+& "$env:ANDROID_HOME\emulator\emulator.exe" -avd Spark35 -port 5576 -no-snapshot -no-metrics -gpu swiftshader -feature -Vulkan
+```
+
+Once booted, use another PowerShell terminal to open the public app. Select Chrome without an account if prompted. Keep only the test page in the foreground.
+
+```powershell
+$adb = (Resolve-Path .venv/android/platform-tools/adb.exe).Path
+& $adb -s emulator-5576 shell am start -a android.intent.action.VIEW -d https://studyspark-ai-y5dl.onrender.com/ -p com.android.chrome
+```
+
+For a separate file-picker check, run `& $adb -s emulator-5576 push Kesar.pdf /sdcard/Download/Kesar.pdf`. Tap Upload PDF, Import a PDF, Downloads and Kesar.pdf. Verify the trees and water tanks in the draft. Close without saving.
+
+The automated replay uses real public AI requests and consumes quota. The optional reset flag erases this origin's StudySpark notes and progress in the dedicated emulator before replay. Use it only for disposable data. The script sends touch events and supplies PDF bytes to the file input. It writes native screen captures under `screenshots/android-*`. Shut down the AVD after review.
+
+```powershell
+.venv\Scripts\python -X utf8 -u kesar_test.py --live --android --reset-emulator-test
+& $adb -s emulator-5576 emu kill
+```
+
+## Optional physical device checklist
+
 Use a physical Android phone with current Chrome. Record model, OS, Chrome version, time and connection. Use a dedicated regular browser profile so existing study history stays untouched. Do not use incognito for the restart check.
 
 ## Connect a phone to this Windows computer
